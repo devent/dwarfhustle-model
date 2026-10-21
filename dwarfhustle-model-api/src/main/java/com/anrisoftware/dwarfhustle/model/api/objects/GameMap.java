@@ -459,6 +459,10 @@ public class GameMap extends GameObject implements StoredObject {
         selectedBlocks.add(index);
     }
 
+    public void addSelectedBlock(GameBlockPos pos) {
+        selectedBlocks.add(GameBlockPos.calcIndex(this, pos));
+    }
+
     public boolean isSelectedBlock(int x, int y, int z) {
         return !selectedBlocks.isEmpty() && selectedBlocks.contains(calcIndex(this, x, y, z));
     }
@@ -511,4 +515,5 @@ public class GameMap extends GameObject implements StoredObject {
     public MutableCollection<Long> getObjectForType(int type) {
         return typesObjects.get(type);
     }
+
 }

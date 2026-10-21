@@ -27,7 +27,8 @@ import java.io.ObjectOutput;
 import org.apache.commons.lang3.StringUtils;
 
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
@@ -42,7 +43,8 @@ import lombok.NoArgsConstructor;
  */
 @NoArgsConstructor
 @AllArgsConstructor
-@Data
+@Getter
+@EqualsAndHashCode
 public class GameBlockPos implements Externalizable, StreamStorage, Cloneable {
 
     private static final long serialVersionUID = 1L;
@@ -269,8 +271,15 @@ public class GameBlockPos implements Externalizable, StreamStorage, Cloneable {
         return new GameBlockPos(this);
     }
 
+    public int getHash() {
+        int c = (short) x;
+        c = (c << 10) | ((short) y);
+        c = (c << 10) | ((short) z);
+        return c;
+    }
+
     public boolean equals(int x2, int y2, int z2) {
-        return this.x == x2 && this.y == y2 && this.z == z2;
+        return isEqual(x2, y2, z2);
     }
 
     public void set(GameBlockPos pos) {

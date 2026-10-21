@@ -85,4 +85,22 @@ class GameBlockPosTest {
     void calculate_index_from_pos(int w, int h, int d, int sx, int sy, int sz, int x, int y, int z, int expected) {
         assert GameBlockPos.calcIndex(w, h, d, sx, sy, sz, x, y, z) == expected
     }
+
+    @ParameterizedTest
+    @CsvSource([
+        "0,0,0,0,0,0,0,true",
+        "2,0,0,2097152,2,0,0,true",
+        "0,2,0,2048,0,2,0,true",
+        "0,0,2,2,0,0,2,true",
+        "256,256,128,268697728,256,256,128,true",
+        "512,512,128,537395328,512,512,128,true",
+        "800,800,128,839680128,800,800,128,true",
+        "1024,1024,128,1074790528,1024,1024,128,true",
+    ])
+    void hash_code_equals(int x, int y, int z, int hash, int x1, int y1, int z1, boolean equals) {
+        def pos = new GameBlockPos(x, y, z)
+        def thatpos = new GameBlockPos(x1, y1, z1)
+        assert pos.getHash() == hash
+        assert pos.equals(thatpos) == equals
+    }
 }
