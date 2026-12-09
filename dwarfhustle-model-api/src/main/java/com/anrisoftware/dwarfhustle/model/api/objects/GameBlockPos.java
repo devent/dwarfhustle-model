@@ -52,105 +52,71 @@ public class GameBlockPos implements Externalizable, StreamStorage, Cloneable {
     /**
      * Creates a new {@link GameBlockPos} from index.
      */
-    public static GameBlockPos fromIndex(int index, MapChunk chunk) {
-        return new GameBlockPos(calcX(index, chunk), calcY(index, chunk), calcZ(index, chunk));
+    public static GameBlockPos fromIndex(int index, int w, int h, int d) {
+        return new GameBlockPos(calcX(index, w, h, d), calcY(index, w, h, d), calcZ(index, w, h, d));
     }
 
     /**
      * Returns the index from the x/y/z position.
      */
-    public static int calcIndex(MapChunk chunk, int x, int y, int z) {
-        final int cw = chunk.pos.getSizeX();
-        final int ch = chunk.pos.getSizeY();
-        final int cd = chunk.pos.getSizeZ();
-        final int sx = chunk.pos.x;
-        final int sy = chunk.pos.y;
-        final int sz = chunk.pos.z;
-        return calcIndex(cw, ch, cd, sx, sy, sz, x, y, z);
-    }
-
-    /**
-     * Returns the index from the x/y/z position.
-     */
-    public static int calcIndex(int w, int h, int d, int sx, int sy, int sz, int x, int y, int z) {
-        return (z - sz) * w * h + (y - sy) * w + x - sx;
+    public static int calcIndex(int w, int h, int d, int x, int y, int z) {
+        return x + w * (y + h * z);
     }
 
     /**
      * Returns the index from the x/y/z position.
      */
     public static int calcIndex(GameMap gm, int x, int y, int z) {
-        return calcIndex(gm.getWidth(), gm.getHeight(), gm.getDepth(), 0, 0, 0, x, y, z);
+        return calcIndex(gm.getWidth(), gm.getHeight(), gm.getDepth(), x, y, z);
     }
 
     /**
      * Returns the index from the x/y/z position.
      */
     public static int calcIndex(GameMap gm, GameBlockPos pos) {
-        return calcIndex(gm.getWidth(), gm.getHeight(), gm.getDepth(), 0, 0, 0, pos.getX(), pos.getY(), pos.getZ());
+        return calcIndex(gm.getWidth(), gm.getHeight(), gm.getDepth(), pos.getX(), pos.getY(), pos.getZ());
     }
 
     /**
      * Returns the X position from the index.
      */
-    public static int calcX(int i, MapChunk chunk) {
-        final var pos = chunk.getPos();
-        return calcX(i, pos.getSizeX(), chunk.getPos().getX());
+    public static int calcX(int i, int w, int h, int d) {
+        return calcX(i, w);
     }
 
     /**
      * Returns the X position from the index.
      */
-    public static int calcX(int i, int w, int sx) {
-        return i % w + sx;
+    public static int calcX(int i, int w) {
+        return i % w;
     }
 
     /**
      * Returns the Y position from the index.
      */
-    public static int calcY(int i, MapChunk chunk) {
-        final var pos = chunk.getPos();
-        return calcY(i, pos.getSizeX(), chunk.getPos().getY());
+    public static int calcY(int i, int w, int h, int d) {
+        return calcY(i, w, h);
     }
 
     /**
      * Returns the Y position from the index.
      */
-    public static int calcY(int i, int w, int sy) {
-        return Math.floorMod(i / w, w) + sy;
+    public static int calcY(int i, int w, int h) {
+        return (i / w) % h;
     }
 
     /**
      * Returns the Z position from the index.
      */
-    public static int calcZ(int i, MapChunk chunk) {
-        final var pos = chunk.getPos();
-        return calcZ(i, pos.getSizeX(), chunk.getPos().getSizeY(), chunk.getPos().getZ());
+    public static int calcZ(int i, int w, int h, int d) {
+        return calcZ(i, w, h);
     }
 
     /**
      * Returns the Z position from the index.
      */
-    public static int calcZ(int i, int w, int h, int sz) {
-        return (int) Math.floor(i / w / h) + sz;
-    }
-
-    /**
-     * Translates the chunk block index to a map block index.
-     */
-    public static int chunkIndex2MapIndex(int index, MapChunk chunk, GameMap gm) {
-        final int x = calcX(index, chunk), y = calcY(index, chunk), z = calcZ(index, chunk);
-        return calcIndex(gm, x, y, z);
-    }
-
-    /**
-     * Translates the map block index to a chunk block index.
-     */
-    public static int chunkMapIndex2ChunkIndex(int index, GameMap gm, MapChunk chunk) {
-        final int w = gm.getWidth();
-        final int x = calcX(index, w, 0), y = calcY(index, gm.getWidth(), 0),
-                z = calcZ(index, gm.getWidth(), gm.getHeight(), 0);
-        return calcIndex(chunk, x, y, z);
+    public static int calcZ(int i, int w, int h) {
+        return i / (w * h);
     }
 
     /**

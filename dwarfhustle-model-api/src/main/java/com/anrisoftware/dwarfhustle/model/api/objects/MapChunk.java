@@ -17,263 +17,86 @@
  */
 package com.anrisoftware.dwarfhustle.model.api.objects;
 
-import static java.nio.ByteBuffer.allocateDirect;
+import java.io.Serializable;
+import java.util.Objects;
 
-import java.io.DataInput;
-import java.io.DataOutput;
-import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.util.Optional;
-import java.util.function.Function;
-
-import org.agrona.MutableDirectBuffer;
-import org.agrona.concurrent.UnsafeBuffer;
-import org.eclipse.collections.api.factory.primitive.LongObjectMaps;
-import org.eclipse.collections.api.map.primitive.LongObjectMap;
-
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.ToString;
 
 /**
- * Collection of map tile chunks and blocks.
+ * Chunk on the game map containing map blocks.
  *
  * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
  */
-@Data
-@EqualsAndHashCode(callSuper = true)
-public class MapChunk extends GameObject {
+/**
+ * A 16x16x16 region of map blocks.
+ *
+ * MapChunk.pos is the world position of this chunk's origin. A missing entry in
+ * blocks represents an unallocated/empty block.
+ */
+@ToString
+@Getter
+@Setter
+public class MapChunk implements Serializable {
 
-    public static final long ID_FLAG = 2;
+    private static final long serialVersionUID = 1L;
 
-    public static final int OBJECT_TYPE = MapChunk.class.getSimpleName().hashCode();
+    public static final int SIZE_X = 16;
 
-    public static Function<Long, MapChunk> getMapChunkRetriever(ObjectsGetter og) {
-        return id -> og.get(OBJECT_TYPE, id);
-    }
+    public static final int SIZE_Y = 16;
 
-    public static MapChunk getChunk(ObjectsGetter og, long id) {
-        return og.get(MapChunk.OBJECT_TYPE, id);
-    }
+    public static final int SIZE_Z = 16;
 
-    public static void setChunk(ObjectsSetter os, MapChunk chunk) {
-        os.set(MapChunk.OBJECT_TYPE, chunk);
-    }
+    public static final int BLOCK_COUNT = SIZE_X * SIZE_Y * SIZE_Z;
 
-    /**
-     * Returns the game object ID from the chunk ID.
-     */
-    public static long cid2Id(long cid) {
-        return (cid << 32) | ID_FLAG;
-    }
+    public static final String OBJECT_TYPE = MapChunk.class.getSimpleName();
 
     /**
-     * Returns the chunk ID from the game object ID.
+     * World position of this chunk's origin.
      */
-    public static int id2Cid(long id) {
-        return (int) (id >> 32);
-    }
+    public GameBlockPos pos = new GameBlockPos();
 
     /**
-     * CID of the parent chunk. 0 if this is the root chunk.
+     * CID of the parent map or region.
      */
-    public long parent;
+    public int parent;
 
     /**
-     * The {@link GameChunkPos} of the chunk.
+     * Blocks in x-major order: index = x + SIZE_X * (y + SIZE_Y * z)
      */
-    public GameChunkPos pos;
-
-    public int chunkSize;
-
-    /**
-     * Map width, used to calculate the center-extend.
-     */
-    public int width;
-
-    /**
-     * Map height, used to calculate the center-extend.
-     */
-    public int height;
-
-    /**
-     * The {@link GameChunkPos} and CIDs of the children chunks.
-     */
-    @ToString.Exclude
-    private LongObjectMap<GameChunkPos> chunks;
-
-    /**
-     * The chunk CIDs of {@link NeighboringDir} neighbours of this chunk.
-     */
-    @ToString.Exclude
-    public long[] neighbors = new long[NeighboringDir.values().length];
-
-    /**
-     * True if the chunk is a leaf with blocks.
-     */
-    private boolean leaf;
-
-    /**
-     * Pre-calculated {@link CenterExtent} based on the chunks position.
-     */
-    @ToString.Exclude
-    private CenterExtent centerExtent;
-
-    /**
-     * The {@link MapBlock}s {@link MutableDirectBuffer} in the chunk if the chunk
-     * is a leaf.
-     */
-    @ToString.Exclude
-    public Optional<MutableDirectBuffer> blocks;
+    private final MapBlock[] blocks = new MapBlock[BLOCK_COUNT];
 
     public MapChunk() {
-        this.centerExtent = new CenterExtent();
-        this.pos = new GameChunkPos();
     }
 
-    public MapChunk(long id, int parent, int cs, int w, int h, GameChunkPos pos) {
-        super(id);
+    public MapChunk(GameBlockPos pos) {
+        this.pos = Objects.requireNonNull(pos);
+    }
+
+    public MapChunk(int parent, GameBlockPos pos) {
         this.parent = parent;
-        this.chunkSize = cs;
-        this.width = w;
-        this.height = h;
-        this.pos = pos;
-        updateCenterExtent(w, h);
-        this.leaf = calcLeaf();
-        if (leaf) {
-            this.blocks = Optional
-                    .of(new UnsafeBuffer(allocateDirect(pos.getSizeX() * pos.getSizeY() * pos.getSizeZ() * 14)));
-        } else {
-            this.blocks = Optional.empty();
-        }
-    }
-
-    private boolean calcLeaf() {
-        return pos.getSizeX() <= chunkSize && pos.getSizeY() <= chunkSize && pos.getSizeZ() <= chunkSize;
+        this.pos = Objects.requireNonNull(pos);
     }
 
     /**
-     * Pre-calculates the {@link CenterExtent} of the chunk. It is used to calculate
-     * the bounding box around the chunk.
+     * Returns the block, or null if no block is stored at these local coordinates.
      */
-    public void updateCenterExtent(float w, float h) {
-        float tx = -w + 2f * pos.x + pos.getSizeX();
-        float ty = h - 2f * pos.y - pos.getSizeY();
-        float centerx = tx;
-        float centery = ty;
-        float centerz = 0f;
-        float extentx = pos.getSizeX();
-        float extenty = pos.getSizeY();
-        float extentz = pos.getSizeZ();
-        this.centerExtent = new CenterExtent(centerx, centery, centerz, extentx, extenty, extentz);
+    public MapBlock getBlock(int x, int y, int z) {
+        return blocks[index(x, y, z)];
     }
 
-    public int getCid() {
-        return id2Cid(getId());
+    /** Stores a block at these local coordinates; null clears the entry. */
+    public void setBlock(int x, int y, int z, MapBlock block) {
+        blocks[index(x, y, z)] = block;
     }
 
-    public boolean isRoot() {
-        return parent == 0;
-    }
-
-    public boolean isInside(GameBlockPos other) {
-        return isInside(other.x, other.y, other.z);
-    }
-
-    public boolean isInside(int x, int y, int z) {
-        return x >= pos.x && y >= pos.y && z >= pos.z && x < pos.ep.x && y < pos.ep.y && z < pos.ep.z;
-    }
-
-    public long getChunk(int x, int y, int z, int ex, int ey, int ez) {
-        for (var view : chunks.keyValuesView()) {
-            if (view.getTwo().equals(x, y, z, ex, ey, ez)) {
-                return view.getOne();
-            }
+    /** Returns the array index for local chunk coordinates. */
+    public static int index(int x, int y, int z) {
+        if (x < 0 || x >= SIZE_X || y < 0 || y >= SIZE_Y || z < 0 || z >= SIZE_Z) {
+            throw new IndexOutOfBoundsException(
+                    "Local block position outside chunk: (" + x + ", " + y + ", " + z + ")");
         }
-        return 0;
-    }
-
-    public void setChunks(LongObjectMap<GameChunkPos> chunks) {
-        this.chunks = LongObjectMaps.immutable.ofAll(chunks);
-    }
-
-    public int getChunksCount() {
-        return chunks.size();
-    }
-
-    public boolean haveBlock(GameBlockPos p) {
-        return getPos().contains(p);
-    }
-
-    public MutableDirectBuffer getBlocks() {
-        return blocks.orElseThrow();
-    }
-
-    /**
-     * Returns the CID of the {@link MapChunk} in the direction of the
-     * {@link NeighboringDir} or 0.
-     */
-    public long getNeighbor(NeighboringDir dir) {
-        return neighbors[dir.ordinal()];
-    }
-
-    public long getNeighborEast() {
-        return getNeighbor(NeighboringDir.E);
-    }
-
-    public long getNeighborSouth() {
-        return getNeighbor(NeighboringDir.S);
-    }
-
-    public long getNeighborDown() {
-        return getNeighbor(NeighboringDir.D);
-    }
-
-    @Override
-    public int getObjectType() {
-        return OBJECT_TYPE;
-    }
-
-    @Override
-    public void writeStream(DataOutput out) throws IOException {
-        super.writeStream(out);
-        out.writeInt(chunkSize);
-        out.writeInt(width);
-        out.writeInt(height);
-        ExternalizableUtils.writeStreamLongObjectMap(out, chunks);
-        for (int i = 0; i < 26; i++) {
-            out.writeInt((int) neighbors[i]);
-        }
-        out.writeBoolean(leaf);
-        centerExtent.writeStream(out);
-        if (isLeaf()) {
-            int size = blocks.get().capacity();
-            var buff = new byte[size];
-            blocks.get().getBytes(0, buff);
-            out.writeInt(size);
-            out.write(buff);
-        }
-    }
-
-    @Override
-    public void readStream(DataInput in) throws IOException {
-        super.readStream(in);
-        this.chunkSize = in.readInt();
-        this.width = in.readInt();
-        this.height = in.readInt();
-        this.chunks = ExternalizableUtils.readStreamLongObjectMap(in, GameChunkPos::new);
-        for (int i = 0; i < 26; i++) {
-            this.neighbors[i] = in.readInt();
-        }
-        this.leaf = in.readBoolean();
-        this.centerExtent.readStream(in);
-        if (isLeaf()) {
-            int size = in.readInt();
-            var buff = new byte[size];
-            in.readFully(buff);
-            var bb = ByteBuffer.allocateDirect(size);
-            bb.put(buff);
-            blocks = Optional.of(new UnsafeBuffer(bb));
-        }
+        return x + SIZE_X * (y + SIZE_Y * z);
     }
 }

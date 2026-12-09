@@ -122,7 +122,7 @@ public class StoredObjectsJcsCacheActor extends AbstractJcsCacheActor {
         return createNamedActor(system, timeout, ID, KEY, NAME, create(injector, actorFactory, og, os, initCache));
     }
 
-    public static CompletableFuture<CacheAccess<Object, GameObject>> createInitCacheAsync() {
+    private static CompletableFuture<CacheAccess<Object, GameObject>> createInitCacheAsync() {
         final CompletableFuture<CacheAccess<Object, GameObject>> initCache = CompletableFuture.supplyAsync(() -> {
             try {
                 return JCS.getInstance("stored_objects");
