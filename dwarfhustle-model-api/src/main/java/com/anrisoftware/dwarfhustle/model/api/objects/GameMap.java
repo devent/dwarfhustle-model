@@ -27,7 +27,6 @@ import static com.anrisoftware.dwarfhustle.model.api.objects.GameBlockPos.calcIn
 
 import java.io.DataInput;
 import java.io.DataOutput;
-import java.io.EOFException;
 import java.io.IOException;
 import java.io.ObjectInput;
 import java.io.ObjectOutput;
@@ -96,16 +95,12 @@ public class GameMap extends GameObject implements StoredObject {
     private float[] sunPos = new float[3];
     private int climateZone;
 
-    /**
-     * Contains block indices that have map objects, with their object counts.
-     */
+    /** Contains block indices that have map objects, with their object counts. */
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private IntObjectMap<AtomicInteger> filledBlocks;
 
-    /**
-     * Selected block indices.
-     */
+    /** Selected block indices. */
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private MutableIntList selectedBlocks;
@@ -130,16 +125,12 @@ public class GameMap extends GameObject implements StoredObject {
     @ToString.Exclude
     private MutableMultimap<Integer, Long> typesObjects;
 
-    /**
-     * Chunks addressed by their integer index in the chunk grid.
-     */
+    /** Chunks addressed by their integer index in the chunk grid. */
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private final MutableIntObjectMap<MapChunk> chunks;
 
-    /**
-     * The only chunk currently held decompressed by GameMap block access.
-     */
+    /** The only chunk currently held decompressed by GameMap block access. */
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private transient volatile MapChunk activeChunk;
@@ -272,9 +263,7 @@ public class GameMap extends GameObject implements StoredObject {
         return cx + chunksWide * (cy + chunksHigh * cz);
     }
 
-    /**
-     * Activates a chunk and transparently compresses the previously active chunk.
-     */
+    /** Activates a chunk and transparently compresses the previously active chunk. */
     public synchronized MapChunk activateChunk(int x, int y, int z) {
         checkBounds(x, y, z);
         final MapChunk chunk = chunks.get(chunkKey(x, y, z));
@@ -439,16 +428,14 @@ public class GameMap extends GameObject implements StoredObject {
         this.selectedObjectId = in.readLong();
         final var typesObjects = readStreamIntLongMultimap(in, () -> Multimaps.mutable.set.empty());
         this.typesObjects = typesObjects.asSynchronized();
+
         chunks.clear();
         activeChunk = null;
-        final int markerOrCount;
-        try {
-            markerOrCount = in.readInt();
-        } catch (EOFException oldStreamWithoutChunks) {
-            // Legacy GameMap streams ended after typesObjects.
-            return;
+        final int marker = in.readInt();
+        if (marker != CHUNKS_STREAM_MAGIC) {
+            throw new IOException("Invalid GameMap chunk stream marker: " + Integer.toHexString(marker));
         }
-        final int chunksCount = markerOrCount == CHUNKS_STREAM_MAGIC ? in.readInt() : markerOrCount;
+        final int chunksCount = in.readInt();
         final long maxChunks = (long) ((width + MapChunk.SIZE_X - 1) / MapChunk.SIZE_X)
                 * ((height + MapChunk.SIZE_Y - 1) / MapChunk.SIZE_Y)
                 * ((depth + MapChunk.SIZE_Z - 1) / MapChunk.SIZE_Z);
