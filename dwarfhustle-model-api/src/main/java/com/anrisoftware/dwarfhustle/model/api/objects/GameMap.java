@@ -33,7 +33,6 @@ import java.io.ObjectInput;
 import java.io.ObjectOutput;
 import java.io.Serializable;
 import java.time.ZoneOffset;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -97,12 +96,16 @@ public class GameMap extends GameObject implements StoredObject {
     private float[] sunPos = new float[3];
     private int climateZone;
 
-    /** Contains block indices that have map objects, with their object counts. */
+    /**
+     * Contains block indices that have map objects, with their object counts.
+     */
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private IntObjectMap<AtomicInteger> filledBlocks;
 
-    /** Selected block indices. */
+    /**
+     * Selected block indices.
+     */
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private MutableIntList selectedBlocks;
@@ -127,12 +130,16 @@ public class GameMap extends GameObject implements StoredObject {
     @ToString.Exclude
     private MutableMultimap<Integer, Long> typesObjects;
 
-    /** Chunks addressed by their integer index in the chunk grid. */
+    /**
+     * Chunks addressed by their integer index in the chunk grid.
+     */
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
-    private final ConcurrentHashMap<Integer, MapChunk> chunks = new ConcurrentHashMap<>();
+    private final MutableIntObjectMap<MapChunk> chunks;
 
-    /** The only chunk currently held decompressed by GameMap block access. */
+    /**
+     * The only chunk currently held decompressed by GameMap block access.
+     */
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private transient volatile MapChunk activeChunk;
@@ -145,6 +152,8 @@ public class GameMap extends GameObject implements StoredObject {
         this.objectsLock = new Semaphore(1);
         final MutableMultimap<Integer, Long> typesObjects = Multimaps.mutable.set.empty();
         this.typesObjects = typesObjects.asSynchronized();
+        final MutableIntObjectMap<MapChunk> chunks = IntObjectMaps.mutable.withInitialCapacity(100);
+        this.chunks = chunks.asSynchronized();
     }
 
     public GameMap(long id, int width, int height, int depth) {
@@ -160,6 +169,8 @@ public class GameMap extends GameObject implements StoredObject {
         this.objectsLock = new Semaphore(1);
         final MutableMultimap<Integer, Long> typesObjects = Multimaps.mutable.set.empty();
         this.typesObjects = typesObjects.asSynchronized();
+        final MutableIntObjectMap<MapChunk> chunks = IntObjectMaps.mutable.withInitialCapacity(100);
+        this.chunks = chunks.asSynchronized();
     }
 
     public GameMap(byte[] idbuf, int width, int height, int depth) {
@@ -241,7 +252,7 @@ public class GameMap extends GameObject implements StoredObject {
         if (chunk == null) {
             return;
         }
-        chunks.remove(chunkKey(chunk.pos.x, chunk.pos.y, chunk.pos.z), chunk);
+        chunks.remove(chunkKey(chunk.pos.x, chunk.pos.y, chunk.pos.z));
         if (activeChunk == chunk) {
             chunk.deactivate();
             activeChunk = null;
@@ -261,7 +272,9 @@ public class GameMap extends GameObject implements StoredObject {
         return cx + chunksWide * (cy + chunksHigh * cz);
     }
 
-    /** Activates a chunk and transparently compresses the previously active chunk. */
+    /**
+     * Activates a chunk and transparently compresses the previously active chunk.
+     */
     public synchronized MapChunk activateChunk(int x, int y, int z) {
         checkBounds(x, y, z);
         final MapChunk chunk = chunks.get(chunkKey(x, y, z));
@@ -382,7 +395,6 @@ public class GameMap extends GameObject implements StoredObject {
         out.writeInt(selectedObjectType);
         out.writeLong(selectedObjectId);
         writeStreamIntLongMultimap(out, typesObjects);
-
         deactivateChunks();
         out.writeInt(CHUNKS_STREAM_MAGIC);
         out.writeInt(chunks.size());
@@ -427,7 +439,6 @@ public class GameMap extends GameObject implements StoredObject {
         this.selectedObjectId = in.readLong();
         final var typesObjects = readStreamIntLongMultimap(in, () -> Multimaps.mutable.set.empty());
         this.typesObjects = typesObjects.asSynchronized();
-
         chunks.clear();
         activeChunk = null;
         final int markerOrCount;
