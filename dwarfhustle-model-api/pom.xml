@@ -63,10 +63,10 @@
             <groupId>com.google.inject</groupId>
             <artifactId>guice</artifactId>
         </dependency>
-		<dependency>
-		    <groupId>org.lable.oss.uniqueid</groupId>
-		    <artifactId>uniqueid-core</artifactId>
-		</dependency>
+        <dependency>
+            <groupId>org.lable.oss.uniqueid</groupId>
+            <artifactId>uniqueid-core</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.eclipse.collections</groupId>
             <artifactId>eclipse-collections</artifactId>
@@ -87,10 +87,15 @@
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-compress</artifactId>
         </dependency>
-		<dependency>
-		    <groupId>org.agrona</groupId>
-		    <artifactId>agrona</artifactId>
-		</dependency>
+        <dependency>
+            <groupId>org.agrona</groupId>
+            <artifactId>agrona</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.luben</groupId>
+            <artifactId>zstd-jni</artifactId>
+            <version>1.5.6-9</version>
+        </dependency>
     </dependencies>
 
     <build>
