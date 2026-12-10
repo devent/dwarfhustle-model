@@ -27,6 +27,7 @@ import static com.anrisoftware.dwarfhustle.model.api.objects.GameBlockPos.calcIn
 
 import java.io.DataInput;
 import java.io.DataOutput;
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.ObjectInput;
 import java.io.ObjectOutput;
@@ -77,6 +78,8 @@ public class GameMap extends GameObject implements StoredObject {
 
     public static final int OBJECT_TYPE = GameMap.class.getSimpleName().hashCode();
 
+    private static final int CHUNKS_STREAM_MAGIC = 0x4d43484b; // MCHK
+
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private Serializable rid;
@@ -94,10 +97,12 @@ public class GameMap extends GameObject implements StoredObject {
     private float[] sunPos = new float[3];
     private int climateZone;
 
+    /** Contains block indices that have map objects, with their object counts. */
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private IntObjectMap<AtomicInteger> filledBlocks;
 
+    /** Selected block indices. */
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private MutableIntList selectedBlocks;
@@ -122,15 +127,15 @@ public class GameMap extends GameObject implements StoredObject {
     @ToString.Exclude
     private MutableMultimap<Integer, Long> typesObjects;
 
-    /** Chunk origin and key lookup. The key is the chunk origin linear block index. */
+    /** Chunks addressed by their integer index in the chunk grid. */
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private final ConcurrentHashMap<Integer, MapChunk> chunks = new ConcurrentHashMap<>();
 
-    /** Currently decompressed chunk; switching deactivates and compresses the old chunk. */
+    /** The only chunk currently held decompressed by GameMap block access. */
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
-    private volatile MapChunk activeChunk;
+    private transient volatile MapChunk activeChunk;
 
     public GameMap() {
         final MutableIntObjectMap<AtomicInteger> filledBlocks = IntObjectMaps.mutable.withInitialCapacity(100);
@@ -217,15 +222,19 @@ public class GameMap extends GameObject implements StoredObject {
         this.sunPos[2] = z;
     }
 
-    /**
-     * Registers a chunk. Switching to another chunk automatically decompresses it
-     * and compresses the previous active chunk.
-     */
+    /** Registers a chunk whose origin is aligned to the 16-block chunk grid. */
     public synchronized void addChunk(MapChunk chunk) {
-        if (chunk == null) {
-            throw new IllegalArgumentException("chunk must not be null");
+        if (chunk == null || chunk.pos == null) {
+            throw new IllegalArgumentException("chunk and chunk position must not be null");
         }
-        chunks.put(chunkKey(chunk.pos.x, chunk.pos.y, chunk.pos.z), chunk);
+        final int x = chunk.pos.x;
+        final int y = chunk.pos.y;
+        final int z = chunk.pos.z;
+        checkBounds(x, y, z);
+        if (x % MapChunk.SIZE_X != 0 || y % MapChunk.SIZE_Y != 0 || z % MapChunk.SIZE_Z != 0) {
+            throw new IllegalArgumentException("Chunk origin must align to the chunk grid: " + chunk.pos);
+        }
+        chunks.put(chunkKey(x, y, z), chunk);
     }
 
     public synchronized void removeChunk(MapChunk chunk) {
@@ -239,18 +248,23 @@ public class GameMap extends GameObject implements StoredObject {
         }
     }
 
+    /**
+     * Computes a row-major key in chunk-grid coordinates. GameBlockPos.calcIndex
+     * indexes blocks, not chunks, so use the number of chunks on each map axis.
+     */
     private int chunkKey(int x, int y, int z) {
         final int cx = Math.floorDiv(x, MapChunk.SIZE_X);
         final int cy = Math.floorDiv(y, MapChunk.SIZE_Y);
         final int cz = Math.floorDiv(z, MapChunk.SIZE_Z);
-        return calcIndex(width, height, depth, 0, 0, 0,
-                cx * MapChunk.SIZE_X, cy * MapChunk.SIZE_Y, cz * MapChunk.SIZE_Z);
+        final int chunksWide = (width + MapChunk.SIZE_X - 1) / MapChunk.SIZE_X;
+        final int chunksHigh = (height + MapChunk.SIZE_Y - 1) / MapChunk.SIZE_Y;
+        return cx + chunksWide * (cy + chunksHigh * cz);
     }
 
+    /** Activates a chunk and transparently compresses the previously active chunk. */
     public synchronized MapChunk activateChunk(int x, int y, int z) {
         checkBounds(x, y, z);
-        final int key = chunkKey(x, y, z);
-        final MapChunk chunk = chunks.get(key);
+        final MapChunk chunk = chunks.get(chunkKey(x, y, z));
         if (chunk == null) {
             throw new IllegalArgumentException("No map chunk exists at (" + x + ", " + y + ", " + z + ")");
         }
@@ -264,6 +278,7 @@ public class GameMap extends GameObject implements StoredObject {
         return chunk;
     }
 
+    /** Compresses and releases the active chunk, if any. */
     public synchronized void deactivateChunks() {
         if (activeChunk != null) {
             activeChunk.deactivate();
@@ -271,12 +286,14 @@ public class GameMap extends GameObject implements StoredObject {
         }
     }
 
+    /** Returns the block at world coordinates, activating its chunk as needed. */
     public synchronized MapBlock getMapBlock(int x, int y, int z) {
         checkBounds(x, y, z);
         final MapChunk chunk = activateChunk(x, y, z);
         return chunk.getBlock(x - chunk.pos.x, y - chunk.pos.y, z - chunk.pos.z);
     }
 
+    /** Stores the block at world coordinates, activating its chunk as needed. */
     public synchronized void setMapBlock(int x, int y, int z, MapBlock block) {
         checkBounds(x, y, z);
         final MapChunk chunk = activateChunk(x, y, z);
@@ -320,6 +337,7 @@ public class GameMap extends GameObject implements StoredObject {
         });
     }
 
+    /** Returns true if the given MapBlock has any game objects. */
     public boolean isFilledBlock(MapBlock mb) {
         final int index = GameBlockPos.calcIndex(this, mb.getPos());
         final var count = this.filledBlocks.get(index);
@@ -366,6 +384,7 @@ public class GameMap extends GameObject implements StoredObject {
         writeStreamIntLongMultimap(out, typesObjects);
 
         deactivateChunks();
+        out.writeInt(CHUNKS_STREAM_MAGIC);
         out.writeInt(chunks.size());
         for (final MapChunk chunk : chunks.values()) {
             chunk.writeStream(out);
@@ -411,17 +430,28 @@ public class GameMap extends GameObject implements StoredObject {
 
         chunks.clear();
         activeChunk = null;
-        final int chunksCount = in.readInt();
-        if (chunksCount < 0 || chunksCount > (long) ((width + 15) / 16) * ((height + 15) / 16) * ((depth + 15) / 16)) {
+        final int markerOrCount;
+        try {
+            markerOrCount = in.readInt();
+        } catch (EOFException oldStreamWithoutChunks) {
+            // Legacy GameMap streams ended after typesObjects.
+            return;
+        }
+        final int chunksCount = markerOrCount == CHUNKS_STREAM_MAGIC ? in.readInt() : markerOrCount;
+        final long maxChunks = (long) ((width + MapChunk.SIZE_X - 1) / MapChunk.SIZE_X)
+                * ((height + MapChunk.SIZE_Y - 1) / MapChunk.SIZE_Y)
+                * ((depth + MapChunk.SIZE_Z - 1) / MapChunk.SIZE_Z);
+        if (chunksCount < 0 || chunksCount > maxChunks) {
             throw new IOException("Invalid map chunk count: " + chunksCount);
         }
         for (int i = 0; i < chunksCount; i++) {
             final MapChunk chunk = new MapChunk();
             chunk.readStream(in);
-            if (!chunk.pos.isInside(0, 0, 0, width, height, depth)) {
-                throw new IOException("Map chunk outside map bounds: " + chunk.pos);
+            try {
+                addChunk(chunk);
+            } catch (IllegalArgumentException e) {
+                throw new IOException("Invalid map chunk position: " + chunk.pos, e);
             }
-            addChunk(chunk);
         }
     }
 
