@@ -38,7 +38,7 @@ import lombok.ToString;
  *
  * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
  */
-@ToString(exclude = {"blocks", "compressedBlocks"})
+@ToString(exclude = { "blocks", "compressedBlocks" })
 @Getter
 @Setter
 public class MapChunk implements Serializable {
@@ -46,26 +46,43 @@ public class MapChunk implements Serializable {
     private static final long serialVersionUID = 2L;
 
     public static final int SIZE_X = 16;
+
     public static final int SIZE_Y = 16;
+
     public static final int SIZE_Z = 16;
+
     public static final int BLOCK_COUNT = SIZE_X * SIZE_Y * SIZE_Z;
 
-    /** Packed record: flags, parent, material, object, temperature and lux (six ints). */
+    /**
+     * Packed record: flags, parent, material, object, temperature and lux (six
+     * ints).
+     */
     public static final int BLOCK_BYTES = Integer.BYTES * 6;
+
     public static final int RAW_BYTES = BLOCK_COUNT * BLOCK_BYTES;
+
     public static final int OBJECT_TYPE = MapChunk.class.getSimpleName().hashCode();
+
     private static final int ZSTD_LEVEL = 3;
 
-    /** World position of this chunk's origin. */
+    /**
+     * World position of this chunk's origin.
+     */
     public GameBlockPos pos = new GameBlockPos();
 
-    /** Parent chunk ID, if applicable. */
+    /**
+     * Parent chunk ID, if applicable.
+     */
     public int parent;
 
-    /** Compressed independent Zstandard frame for this chunk. */
+    /**
+     * Compressed independent frame for this chunk.
+     */
     private byte[] compressedBlocks;
 
-    /** Uncompressed packed blocks; populated only while this chunk is active. */
+    /**
+     * Uncompressed packed blocks; populated only while this chunk is active.
+     */
     private transient byte[] blocks;
 
     public MapChunk() {
@@ -90,7 +107,9 @@ public class MapChunk implements Serializable {
         }
     }
 
-    /** Read a block using local coordinates in the range [0, 16). */
+    /**
+     * Read a block using local coordinates in the range [0, 16).
+     */
     public synchronized MapBlock getBlock(int x, int y, int z) {
         final int index = index(x, y, z);
         final int offset = index * BLOCK_BYTES;
@@ -105,7 +124,9 @@ public class MapChunk implements Serializable {
         return block;
     }
 
-    /** Store a block using local coordinates in the range [0, 16). */
+    /**
+     * Store a block using local coordinates in the range [0, 16).
+     */
     public synchronized void setBlock(int x, int y, int z, MapBlock block) {
         Objects.requireNonNull(block, "block");
         final int offset = index(x, y, z) * BLOCK_BYTES;
@@ -119,9 +140,11 @@ public class MapChunk implements Serializable {
         compressedBlocks = null;
     }
 
-    /** Activate/decompress this chunk. GameMap manages that only one is active. */
-    public synchronized void activate() {
-        activateBytes();
+    /**
+     * Activate/decompress this chunk. GameMap manages that only one is active.
+     */
+    public synchronized byte[] activate() {
+        return activateBytes();
     }
 
     private byte[] activateBytes() {
@@ -140,7 +163,9 @@ public class MapChunk implements Serializable {
         return blocks;
     }
 
-    /** Compress and release the uncompressed block storage. */
+    /**
+     * Compress and release the uncompressed block storage.
+     */
     public synchronized void deactivate() {
         if (blocks != null) {
             compressedBlocks = Zstd.compress(blocks, ZSTD_LEVEL);
@@ -152,7 +177,9 @@ public class MapChunk implements Serializable {
         return blocks != null;
     }
 
-    /** Returns a compressed snapshot, refreshing the frame if data is active. */
+    /**
+     * Returns a compressed snapshot, refreshing the frame if data is active.
+     */
     public synchronized byte[] getCompressedBlocks() {
         if (blocks != null) {
             compressedBlocks = Zstd.compress(blocks, ZSTD_LEVEL);
@@ -160,7 +187,9 @@ public class MapChunk implements Serializable {
         return compressedBlocks == null ? new byte[0] : Arrays.copyOf(compressedBlocks, compressedBlocks.length);
     }
 
-    /** Install a compressed chunk frame, leaving it inactive until first access. */
+    /**
+     * Install a compressed chunk frame, leaving it inactive until first access.
+     */
     public synchronized void setCompressedBlocks(byte[] compressedBlocks) {
         Objects.requireNonNull(compressedBlocks, "compressedBlocks");
         this.compressedBlocks = Arrays.copyOf(compressedBlocks, compressedBlocks.length);
@@ -173,14 +202,15 @@ public class MapChunk implements Serializable {
 
     public static int index(int x, int y, int z) {
         if (x < 0 || x >= SIZE_X || y < 0 || y >= SIZE_Y || z < 0 || z >= SIZE_Z) {
-            throw new IndexOutOfBoundsException("Local block position outside chunk: (" + x + ", " + y + ", " + z + ")");
+            throw new IndexOutOfBoundsException(
+                    "Local block position outside chunk: (" + x + ", " + y + ", " + z + ")");
         }
         return x + SIZE_X * (y + SIZE_Y * z);
     }
 
     private static int getInt(byte[] data, int offset) {
-        return (data[offset] & 0xff) << 24 | (data[offset + 1] & 0xff) << 16
-                | (data[offset + 2] & 0xff) << 8 | data[offset + 3] & 0xff;
+        return (data[offset] & 0xff) << 24 | (data[offset + 1] & 0xff) << 16 | (data[offset + 2] & 0xff) << 8
+                | data[offset + 3] & 0xff;
     }
 
     private static void putInt(byte[] data, int offset, int value) {
@@ -190,7 +220,9 @@ public class MapChunk implements Serializable {
         data[offset + 3] = (byte) value;
     }
 
-    /** Writes chunk metadata and its compressed payload to the model stream. */
+    /**
+     * Writes chunk metadata and its compressed payload to the model stream.
+     */
     public synchronized void writeStream(DataOutput out) throws IOException {
         out.writeInt(pos.x);
         out.writeInt(pos.y);
@@ -201,7 +233,9 @@ public class MapChunk implements Serializable {
         out.write(compressed);
     }
 
-    /** Reads chunk metadata and compressed payload from the model stream. */
+    /**
+     * Reads chunk metadata and compressed payload from the model stream.
+     */
     public void readStream(DataInput in) throws IOException {
         pos = new GameBlockPos(in.readInt(), in.readInt(), in.readInt());
         parent = in.readInt();
