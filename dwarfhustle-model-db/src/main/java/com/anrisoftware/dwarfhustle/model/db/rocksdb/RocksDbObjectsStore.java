@@ -41,8 +41,8 @@ import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsSetter;
  * <p>
  * Records are keyed by the pair {@code (object type, object id)}. Values are
  * Apache Fury serialized objects prefixed with a small format header. Use a
- * stable RocksDB directory and keep it open for the lifetime of the store.
- * This class does not provide a spatial index; add one separately if map-area
+ * stable RocksDB directory and keep it open for the lifetime of the store. This
+ * class does not provide a spatial index; add one separately if map-area
  * lookups are needed.
  * <p>
  * Fury instances are not shared across threads. RocksDB itself supports
@@ -62,8 +62,8 @@ public final class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, 
     private final Options options;
     private final WriteOptions writeOptions;
     private final RocksDB db;
-    private final ThreadLocal<Fury> fury = ThreadLocal.withInitial(
-            () -> Fury.builder().withLanguage(Language.JAVA).build());
+    private final ThreadLocal<Fury> fury = ThreadLocal
+            .withInitial(() -> Fury.builder().withLanguage(Language.JAVA).build());
 
     /**
      * Opens or creates a RocksDB store. Each write waits for the WAL to be
@@ -79,9 +79,9 @@ public final class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, 
     /**
      * Opens or creates a RocksDB store.
      *
-     * @param directory database directory
-     * @param syncWrites true to synchronize each write to storage; false for
-     *                   higher throughput with the usual WAL durability
+     * @param directory  database directory
+     * @param syncWrites true to synchronize each write to storage; false for higher
+     *                   throughput with the usual WAL durability
      * @throws IOException if the directory cannot be prepared
      */
     public RocksDbObjectsStore(Path directory, boolean syncWrites) throws IOException {
@@ -162,20 +162,20 @@ public final class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, 
 
     private static void checkType(int type, GameObject object) {
         if (object.getObjectType() != type) {
-            throw new IllegalArgumentException("Type argument " + type + " does not match object type "
-                    + object.getObjectType());
+            throw new IllegalArgumentException(
+                    "Type argument " + type + " does not match object type " + object.getObjectType());
         }
     }
 
     private static byte[] key(int type, long id) {
-        return ByteBuffer.allocate(Integer.BYTES + Long.BYTES).order(ByteOrder.BIG_ENDIAN)
-                .putInt(type).putLong(id).array();
+        return ByteBuffer.allocate(Integer.BYTES + Long.BYTES).order(ByteOrder.BIG_ENDIAN).putInt(type).putLong(id)
+                .array();
     }
 
     private byte[] encode(GameObject object) {
         byte[] serialized = fury.get().serialize(object);
-        return ByteBuffer.allocate(HEADER_SIZE + serialized.length).order(ByteOrder.BIG_ENDIAN)
-                .putInt(VALUE_MAGIC).put(VALUE_FORMAT_VERSION).put(serialized).array();
+        return ByteBuffer.allocate(HEADER_SIZE + serialized.length).order(ByteOrder.BIG_ENDIAN).putInt(VALUE_MAGIC)
+                .put(VALUE_FORMAT_VERSION).put(serialized).array();
     }
 
     @SuppressWarnings("unchecked")
