@@ -23,6 +23,7 @@ import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.apache.fury.Fury;
 import org.apache.fury.config.Language;
@@ -99,17 +100,17 @@ public final class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, 
     }
 
     @Override
-    public <T extends GameObject> T get(int type, long key) throws ObjectsGetterException {
+    public <T extends GameObject> Optional<T> get(int type, long key) throws ObjectsGetterException {
         try {
             byte[] value = db.get(key(type, key));
             if (value == null) {
-                return null;
+                return Optional.empty();
             }
             T object = decode(value);
             if (object.getObjectType() != type || object.getId() != key) {
                 throw new IllegalStateException("Stored object identity does not match RocksDB key");
             }
-            return object;
+            return Optional.of(object);
         } catch (RocksDBException | RuntimeException e) {
             if (e instanceof ObjectsGetterException getterException) {
                 throw getterException;
