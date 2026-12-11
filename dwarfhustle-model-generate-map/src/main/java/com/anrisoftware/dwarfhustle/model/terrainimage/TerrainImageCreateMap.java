@@ -68,27 +68,9 @@ public class TerrainImageCreateMap {
         return (Map<Integer, Integer>) script.run();
     }
 
-    /* Kept in the assisted factory signature for existing injector/caller compatibility. */
-    @Inject
-    @Assisted
-    private ObjectsGetter getter;
-
-    @Inject
-    @Assisted
-    private MapChunksStorage storage;
-
     @Inject
     @Assisted
     private TerrainKnowledge terrainKnowledge;
-
-    @Inject
-    @Assisted
-    private ObjectsSetter setter;
-
-    private int[][][] terrain;
-    private int chunksCount;
-    private int blocksCount;
-    private GameMap gameMap;
 
     public void startImport(URL url, TerrainLoadImage image, GameMap gameMap) throws IOException {
         startImport0(url, image, gameMap, false);
@@ -99,36 +81,27 @@ public class TerrainImageCreateMap {
     }
 
     private void startImport0(URL url, TerrainLoadImage image, GameMap gameMap, boolean useMapping) throws IOException {
-        this.terrain = image.load(url);
-        this.gameMap = gameMap;
-        this.chunksCount = 0;
-        this.blocksCount = 0;
-
+        var terrain = image.load(url);
         final int width = gameMap.getWidth();
         final int height = gameMap.getHeight();
         final int depth = gameMap.getDepth();
-
-        // The new map representation uses fixed 16x16x16 chunks. Fill one chunk
-        // at a time, then compress it before moving on so the importer doesn't
-        // retain every decompressed chunk simultaneously.
         for (int z0 = 0; z0 < depth; z0 += MapChunk.SIZE_Z) {
             for (int y0 = 0; y0 < height; y0 += MapChunk.SIZE_Y) {
                 for (int x0 = 0; x0 < width; x0 += MapChunk.SIZE_X) {
-                    createChunk(x0, y0, z0, width, height, depth, useMapping);
+                    createChunk(terrain, gameMap, x0, y0, z0, width, height, depth, useMapping);
                 }
             }
         }
-
         gameMap.deactivateChunks();
-        log.debug("startImport done chunks {} blocks {}", chunksCount, blocksCount);
+        log.debug("startImport done chunks for {}", url);
     }
 
-    private void createChunk(int x0, int y0, int z0, int width, int height, int depth, boolean useMapping) {
+    private void createChunk(int[][][] terrain, GameMap gameMap, int x0, int y0, int z0, int width, int height,
+            int depth, boolean useMapping) {
         final MapChunk chunk = new MapChunk(new GameBlockPos(x0, y0, z0));
         final int xEnd = Math.min(x0 + MapChunk.SIZE_X, width);
         final int yEnd = Math.min(y0 + MapChunk.SIZE_Y, height);
         final int zEnd = Math.min(z0 + MapChunk.SIZE_Z, depth);
-
         for (int z = z0; z < zEnd; z++) {
             for (int y = y0; y < yEnd; y++) {
                 for (int x = x0; x < xEnd; x++) {
@@ -137,18 +110,15 @@ public class TerrainImageCreateMap {
                     final MapBlock block = new MapBlock(chunk.parent, new GameBlockPos(x, y, z));
                     updateMaterialBlock(block, material);
                     chunk.setBlock(x - x0, y - y0, z - z0, block);
-                    blocksCount++;
                 }
             }
         }
-
         chunk.deactivate();
         gameMap.addChunk(chunk);
-        chunksCount++;
     }
 
     private void updateMaterialBlock(MapBlock block, int material) {
-        block.material = material == 0 ? terrainKnowledge.getMaterials(MATERIAL_OXYGEN_NAME).getFirst() : material;
+        block.material = material == 0 ? getOxygenMaterial() : material;
         if (isMaterialGas(block.material)) {
             block.setEmpty(true);
         } else if (isMaterialLiquid(block.material)) {
@@ -156,6 +126,10 @@ public class TerrainImageCreateMap {
         } else if (isMaterialSolid(block.material)) {
             block.setFilled(true);
         }
+    }
+
+    private int getOxygenMaterial() {
+        return terrainKnowledge.getMaterials(MATERIAL_OXYGEN_NAME).getFirst();
     }
 
     public boolean isMaterialGas(int material) {

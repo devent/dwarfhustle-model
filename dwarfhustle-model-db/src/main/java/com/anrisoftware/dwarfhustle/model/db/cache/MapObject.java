@@ -71,9 +71,6 @@ public class MapObject extends GameObject {
 
     public static MapObject getMapObject(ObjectsGetter og, GameMap gm, int index) {
         final MapObject mo = og.get(MapObject.OBJECT_TYPE, index);
-        if (mo.getCid() == 0) {
-            mo.setCid(gm.getCid(index));
-        }
         return mo;
     }
 
