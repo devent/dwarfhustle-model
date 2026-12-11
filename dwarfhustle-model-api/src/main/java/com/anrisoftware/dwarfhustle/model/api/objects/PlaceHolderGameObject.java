@@ -21,21 +21,26 @@ import java.io.ObjectStreamException;
 
 /**
  * Sentinel game object that callers may choose to use when a lookup has no
- * result. {@link ObjectsGetter} does not return this automatically; callers
- * can explicitly use {@code optional.orElse(PlaceHolderGameObject.INSTANCE)}
- * when working with {@link GameObject} values.
+ * result. {@link ObjectsGetter} does not return this automatically; callers can
+ * explicitly use {@code optional.orElse(PlaceHolderGameObject.INSTANCE)} when
+ * working with {@link GameObject} values.
  * <p>
- * The public no-argument constructor is required by {@link java.io.Externalizable}.
- * Prefer the canonical {@link #INSTANCE} for normal use.
+ * The public no-argument constructor is required by
+ * {@link java.io.Externalizable}. Prefer the canonical {@link #INSTANCE} for
+ * normal use.
  */
 public final class PlaceHolderGameObject extends GameObject {
 
     private static final long serialVersionUID = 1L;
 
-    /** Reserved object type for the placeholder sentinel. */
+    /**
+     * Reserved object type for the placeholder sentinel.
+     */
     public static final int OBJECT_TYPE = "__dwarfhustle_placeholder__".hashCode();
 
-    /** The canonical placeholder instance. */
+    /**
+     * The canonical placeholder instance.
+     */
     public static final PlaceHolderGameObject INSTANCE = new PlaceHolderGameObject();
 
     /**
