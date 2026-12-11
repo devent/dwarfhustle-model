@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 
 import org.eclipse.collections.api.factory.primitive.LongSets;
 import org.eclipse.collections.api.set.primitive.MutableLongSet;
@@ -51,7 +52,7 @@ public class WorldMap extends GameObject implements StoredObject {
 
     public static final int OBJECT_TYPE = WorldMap.class.getSimpleName().hashCode();
 
-    public static WorldMap getWorldMap(ObjectsGetter og, long id) {
+    public static Optional<GameObject> getWorldMap(ObjectsGetter og, long id) {
         return og.get(OBJECT_TYPE, id);
     }
 

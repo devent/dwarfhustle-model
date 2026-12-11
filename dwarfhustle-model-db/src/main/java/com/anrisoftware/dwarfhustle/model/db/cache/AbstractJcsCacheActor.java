@@ -20,6 +20,7 @@ package com.anrisoftware.dwarfhustle.model.db.cache;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import java.time.Duration;
+import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
 
@@ -348,7 +349,7 @@ public abstract class AbstractJcsCacheActor implements ObjectsGetter, ObjectsSet
      * return ret.value;
      * </pre>
      */
-    protected abstract <T extends GameObject> T getValueFromBackend(int type, long key);
+    protected abstract <T extends GameObject> Optional<T> getValueFromBackend(int type, long key);
 
     /**
      * Called before the value is cached.
@@ -370,13 +371,12 @@ public abstract class AbstractJcsCacheActor implements ObjectsGetter, ObjectsSet
      */
     @SuppressWarnings("unchecked")
     @Override
-    public <T extends GameObject> T get(int type, long key) {
-        return (T) cache.get(key, () -> supplyValue(type, key));
+    public <T extends GameObject> Optional<T> get(int type, long key) {
+        return Optional.ofNullable((T) cache.get(key, () -> supplyValue(type, key)));
     }
 
-    private GameObject supplyValue(int type, long key) {
-        var go = getValueFromBackend(type, key);
-        return go;
+    private Optional<GameObject> supplyValue(int type, long key) {
+        return getValueFromBackend(type, key);
     }
 
     @Override

@@ -32,6 +32,7 @@ import java.io.ObjectInput;
 import java.io.ObjectOutput;
 import java.io.Serializable;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -66,7 +67,7 @@ import lombok.val;
 @AutoService(StoredObject.class)
 public class GameMap extends GameObject implements StoredObject {
 
-    public static GameMap getGameMap(ObjectsGetter og, long id) {
+    public static Optional<GameObject> getGameMap(ObjectsGetter og, long id) {
         return og.get(OBJECT_TYPE, id);
     }
 

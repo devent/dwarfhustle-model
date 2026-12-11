@@ -21,6 +21,7 @@ import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
 import java.io.Serializable;
+import java.util.Optional;
 
 import com.google.auto.service.AutoService;
 
@@ -41,7 +42,7 @@ public class StringObject extends GameObject implements StoredObject {
 
     public static final int OBJECT_TYPE = "string".hashCode();
 
-    public static StringObject getStringObject(ObjectsGetter og, long id) {
+    public static Optional<GameObject> getStringObject(ObjectsGetter og, long id) {
         return og.get(OBJECT_TYPE, id);
     }
 
