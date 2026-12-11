@@ -17,6 +17,7 @@
  */
 package com.anrisoftware.dwarfhustle.model.api.objects;
 
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
@@ -48,13 +49,13 @@ public interface ObjectsGetter {
     static CompletionStage<ObjectsGetter> EMPTY = CompletableFuture.supplyAsync(() -> new ObjectsGetter() {
 
         @Override
-        public <T extends GameObject> T get(int type, long key) throws ObjectsGetterException {
-            return null;
+        public <T extends GameObject> Optional<T> get(int type, long key) throws ObjectsGetterException {
+            return Optional.empty();
         }
     });
 
     /**
      * Returns the {@link GameObject}.
      */
-    <T extends GameObject> T get(int type, long key) throws ObjectsGetterException;
+    <T extends GameObject> Optional<T> get(int type, long key) throws ObjectsGetterException;
 }
