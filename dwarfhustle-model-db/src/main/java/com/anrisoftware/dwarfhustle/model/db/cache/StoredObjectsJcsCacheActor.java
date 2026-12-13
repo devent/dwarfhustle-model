@@ -21,6 +21,7 @@ import static com.anrisoftware.dwarfhustle.model.actor.CreateActorMessage.create
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Semaphore;
@@ -122,7 +123,7 @@ public class StoredObjectsJcsCacheActor extends AbstractJcsCacheActor {
         return createNamedActor(system, timeout, ID, KEY, NAME, create(injector, actorFactory, og, os, initCache));
     }
 
-    public static CompletableFuture<CacheAccess<Object, GameObject>> createInitCacheAsync() {
+    private static CompletableFuture<CacheAccess<Object, GameObject>> createInitCacheAsync() {
         final CompletableFuture<CacheAccess<Object, GameObject>> initCache = CompletableFuture.supplyAsync(() -> {
             try {
                 return JCS.getInstance("stored_objects");
@@ -209,12 +210,12 @@ public class StoredObjectsJcsCacheActor extends AbstractJcsCacheActor {
     }
 
     @Override
-    protected void retrieveValueFromBackend(CacheGetMessage<?> m, Consumer<GameObject> consumer) {
+    protected void retrieveValueFromBackend(CacheGetMessage<?> m, Consumer<Optional<GameObject>> consumer) {
         consumer.accept(og.get(m.type, m.key));
     }
 
     @Override
-    protected <T extends GameObject> T getValueFromBackend(int type, long key) {
+    protected <T extends GameObject> Optional<T> getValueFromBackend(int type, long key) {
         return og.get(type, key);
     }
 

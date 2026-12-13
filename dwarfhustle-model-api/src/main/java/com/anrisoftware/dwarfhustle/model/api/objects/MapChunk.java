@@ -17,263 +17,244 @@
  */
 package com.anrisoftware.dwarfhustle.model.api.objects;
 
-import static java.nio.ByteBuffer.allocateDirect;
-
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.util.Optional;
-import java.util.function.Function;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.Serializable;
+import java.util.Arrays;
+import java.util.Objects;
 
-import org.agrona.MutableDirectBuffer;
-import org.agrona.concurrent.UnsafeBuffer;
-import org.eclipse.collections.api.factory.primitive.LongObjectMaps;
-import org.eclipse.collections.api.map.primitive.LongObjectMap;
+import com.github.luben.zstd.Zstd;
 
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.ToString;
 
 /**
- * Collection of map tile chunks and blocks.
+ * Fixed-size map chunk. Block data is kept as a packed byte array while active
+ * and stored as an independent Zstandard frame while inactive.
  *
  * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
  */
-@Data
-@EqualsAndHashCode(callSuper = true)
-public class MapChunk extends GameObject {
+@ToString(exclude = { "blocks", "compressedBlocks" })
+@Getter
+@Setter
+public class MapChunk implements Serializable {
 
-    public static final long ID_FLAG = 2;
+    private static final long serialVersionUID = 2L;
+
+    public static final int SIZE_X = 16;
+
+    public static final int SIZE_Y = 16;
+
+    public static final int SIZE_Z = 16;
+
+    public static final int BLOCK_COUNT = SIZE_X * SIZE_Y * SIZE_Z;
+
+    /**
+     * Packed record: flags, parent, material, object, temperature and lux (six
+     * ints).
+     */
+    public static final int BLOCK_BYTES = Integer.BYTES * 6;
+
+    public static final int RAW_BYTES = BLOCK_COUNT * BLOCK_BYTES;
 
     public static final int OBJECT_TYPE = MapChunk.class.getSimpleName().hashCode();
 
-    public static Function<Long, MapChunk> getMapChunkRetriever(ObjectsGetter og) {
-        return id -> og.get(OBJECT_TYPE, id);
-    }
-
-    public static MapChunk getChunk(ObjectsGetter og, long id) {
-        return og.get(MapChunk.OBJECT_TYPE, id);
-    }
-
-    public static void setChunk(ObjectsSetter os, MapChunk chunk) {
-        os.set(MapChunk.OBJECT_TYPE, chunk);
-    }
+    private static final int ZSTD_LEVEL = 3;
 
     /**
-     * Returns the game object ID from the chunk ID.
+     * World position of this chunk's origin.
      */
-    public static long cid2Id(long cid) {
-        return (cid << 32) | ID_FLAG;
-    }
+    public GameBlockPos pos = new GameBlockPos();
 
     /**
-     * Returns the chunk ID from the game object ID.
+     * Parent chunk ID, if applicable.
      */
-    public static int id2Cid(long id) {
-        return (int) (id >> 32);
-    }
+    public int parent;
 
     /**
-     * CID of the parent chunk. 0 if this is the root chunk.
+     * Compressed independent frame for this chunk.
      */
-    public long parent;
+    private byte[] compressedBlocks;
 
     /**
-     * The {@link GameChunkPos} of the chunk.
+     * Uncompressed packed blocks; populated only while this chunk is active.
      */
-    public GameChunkPos pos;
-
-    public int chunkSize;
-
-    /**
-     * Map width, used to calculate the center-extend.
-     */
-    public int width;
-
-    /**
-     * Map height, used to calculate the center-extend.
-     */
-    public int height;
-
-    /**
-     * The {@link GameChunkPos} and CIDs of the children chunks.
-     */
-    @ToString.Exclude
-    private LongObjectMap<GameChunkPos> chunks;
-
-    /**
-     * The chunk CIDs of {@link NeighboringDir} neighbours of this chunk.
-     */
-    @ToString.Exclude
-    public long[] neighbors = new long[NeighboringDir.values().length];
-
-    /**
-     * True if the chunk is a leaf with blocks.
-     */
-    private boolean leaf;
-
-    /**
-     * Pre-calculated {@link CenterExtent} based on the chunks position.
-     */
-    @ToString.Exclude
-    private CenterExtent centerExtent;
-
-    /**
-     * The {@link MapBlock}s {@link MutableDirectBuffer} in the chunk if the chunk
-     * is a leaf.
-     */
-    @ToString.Exclude
-    public Optional<MutableDirectBuffer> blocks;
+    private transient byte[] blocks;
 
     public MapChunk() {
-        this.centerExtent = new CenterExtent();
-        this.pos = new GameChunkPos();
+        this(new GameBlockPos());
     }
 
-    public MapChunk(long id, int parent, int cs, int w, int h, GameChunkPos pos) {
-        super(id);
+    public MapChunk(GameBlockPos pos) {
+        this.pos = Objects.requireNonNull(pos, "pos");
+        this.blocks = new byte[RAW_BYTES];
+        initializeEmptyBlocks(this.blocks);
+    }
+
+    public MapChunk(int parent, GameBlockPos pos) {
+        this(pos);
         this.parent = parent;
-        this.chunkSize = cs;
-        this.width = w;
-        this.height = h;
-        this.pos = pos;
-        updateCenterExtent(w, h);
-        this.leaf = calcLeaf();
-        if (leaf) {
-            this.blocks = Optional
-                    .of(new UnsafeBuffer(allocateDirect(pos.getSizeX() * pos.getSizeY() * pos.getSizeZ() * 14)));
-        } else {
-            this.blocks = Optional.empty();
+    }
+
+    private static void initializeEmptyBlocks(byte[] data) {
+        for (int i = 0; i < BLOCK_COUNT; i++) {
+            putInt(data, i * BLOCK_BYTES + 2 * Integer.BYTES, -1); // material
+            putInt(data, i * BLOCK_BYTES + 3 * Integer.BYTES, -1); // object
         }
     }
 
-    private boolean calcLeaf() {
-        return pos.getSizeX() <= chunkSize && pos.getSizeY() <= chunkSize && pos.getSizeZ() <= chunkSize;
+    /**
+     * Read a block using local coordinates in the range [0, 16).
+     */
+    public synchronized MapBlock getBlock(int x, int y, int z) {
+        final int index = index(x, y, z);
+        final int offset = index * BLOCK_BYTES;
+        final byte[] data = activate();
+        final MapBlock block = new MapBlock(new GameBlockPos(pos.x + x, pos.y + y, pos.z + z));
+        block.p = new PropertiesSet(getInt(data, offset));
+        block.parent = getInt(data, offset + Integer.BYTES);
+        block.material = getInt(data, offset + 2 * Integer.BYTES);
+        block.object = getInt(data, offset + 3 * Integer.BYTES);
+        block.temp = getInt(data, offset + 4 * Integer.BYTES);
+        block.lux = getInt(data, offset + 5 * Integer.BYTES);
+        return block;
     }
 
     /**
-     * Pre-calculates the {@link CenterExtent} of the chunk. It is used to calculate
-     * the bounding box around the chunk.
+     * Store a block using local coordinates in the range [0, 16).
      */
-    public void updateCenterExtent(float w, float h) {
-        float tx = -w + 2f * pos.x + pos.getSizeX();
-        float ty = h - 2f * pos.y - pos.getSizeY();
-        float centerx = tx;
-        float centery = ty;
-        float centerz = 0f;
-        float extentx = pos.getSizeX();
-        float extenty = pos.getSizeY();
-        float extentz = pos.getSizeZ();
-        this.centerExtent = new CenterExtent(centerx, centery, centerz, extentx, extenty, extentz);
+    public synchronized void setBlock(int x, int y, int z, MapBlock block) {
+        Objects.requireNonNull(block, "block");
+        final int offset = index(x, y, z) * BLOCK_BYTES;
+        final byte[] data = activate();
+        putInt(data, offset, block.p == null ? 0 : block.p.bits);
+        putInt(data, offset + Integer.BYTES, block.parent);
+        putInt(data, offset + 2 * Integer.BYTES, block.material);
+        putInt(data, offset + 3 * Integer.BYTES, block.object);
+        putInt(data, offset + 4 * Integer.BYTES, block.temp);
+        putInt(data, offset + 5 * Integer.BYTES, block.lux);
+        compressedBlocks = null;
     }
 
-    public int getCid() {
-        return id2Cid(getId());
+    /**
+     * Activate/decompress this chunk. GameMap manages that only one is active.
+     */
+    public synchronized byte[] activate() {
+        return activateBytes();
     }
 
-    public boolean isRoot() {
-        return parent == 0;
-    }
-
-    public boolean isInside(GameBlockPos other) {
-        return isInside(other.x, other.y, other.z);
-    }
-
-    public boolean isInside(int x, int y, int z) {
-        return x >= pos.x && y >= pos.y && z >= pos.z && x < pos.ep.x && y < pos.ep.y && z < pos.ep.z;
-    }
-
-    public long getChunk(int x, int y, int z, int ex, int ey, int ez) {
-        for (var view : chunks.keyValuesView()) {
-            if (view.getTwo().equals(x, y, z, ex, ey, ez)) {
-                return view.getOne();
+    private byte[] activateBytes() {
+        if (blocks == null) {
+            if (compressedBlocks == null) {
+                blocks = new byte[RAW_BYTES];
+                initializeEmptyBlocks(blocks);
+            } else {
+                blocks = Zstd.decompress(compressedBlocks, RAW_BYTES);
+                if (blocks.length != RAW_BYTES) {
+                    blocks = null;
+                    throw new IllegalStateException("Invalid decompressed map chunk length");
+                }
             }
         }
-        return 0;
-    }
-
-    public void setChunks(LongObjectMap<GameChunkPos> chunks) {
-        this.chunks = LongObjectMaps.immutable.ofAll(chunks);
-    }
-
-    public int getChunksCount() {
-        return chunks.size();
-    }
-
-    public boolean haveBlock(GameBlockPos p) {
-        return getPos().contains(p);
-    }
-
-    public MutableDirectBuffer getBlocks() {
-        return blocks.orElseThrow();
+        return blocks;
     }
 
     /**
-     * Returns the CID of the {@link MapChunk} in the direction of the
-     * {@link NeighboringDir} or 0.
+     * Compress and release the uncompressed block storage.
      */
-    public long getNeighbor(NeighboringDir dir) {
-        return neighbors[dir.ordinal()];
-    }
-
-    public long getNeighborEast() {
-        return getNeighbor(NeighboringDir.E);
-    }
-
-    public long getNeighborSouth() {
-        return getNeighbor(NeighboringDir.S);
-    }
-
-    public long getNeighborDown() {
-        return getNeighbor(NeighboringDir.D);
-    }
-
-    @Override
-    public int getObjectType() {
-        return OBJECT_TYPE;
-    }
-
-    @Override
-    public void writeStream(DataOutput out) throws IOException {
-        super.writeStream(out);
-        out.writeInt(chunkSize);
-        out.writeInt(width);
-        out.writeInt(height);
-        ExternalizableUtils.writeStreamLongObjectMap(out, chunks);
-        for (int i = 0; i < 26; i++) {
-            out.writeInt((int) neighbors[i]);
-        }
-        out.writeBoolean(leaf);
-        centerExtent.writeStream(out);
-        if (isLeaf()) {
-            int size = blocks.get().capacity();
-            var buff = new byte[size];
-            blocks.get().getBytes(0, buff);
-            out.writeInt(size);
-            out.write(buff);
+    public synchronized void deactivate() {
+        if (blocks != null) {
+            compressedBlocks = Zstd.compress(blocks, ZSTD_LEVEL);
+            blocks = null;
         }
     }
 
-    @Override
+    public synchronized boolean isActive() {
+        return blocks != null;
+    }
+
+    /**
+     * Returns a compressed snapshot, refreshing the frame if data is active.
+     */
+    public synchronized byte[] getCompressedBlocks() {
+        if (blocks != null) {
+            compressedBlocks = Zstd.compress(blocks, ZSTD_LEVEL);
+        }
+        return compressedBlocks == null ? new byte[0] : Arrays.copyOf(compressedBlocks, compressedBlocks.length);
+    }
+
+    /**
+     * Install a compressed chunk frame, leaving it inactive until first access.
+     */
+    public synchronized void setCompressedBlocks(byte[] compressedBlocks) {
+        Objects.requireNonNull(compressedBlocks, "compressedBlocks");
+        this.compressedBlocks = Arrays.copyOf(compressedBlocks, compressedBlocks.length);
+        this.blocks = null;
+    }
+
+    public synchronized int getCompressedSize() {
+        return getCompressedBlocks().length;
+    }
+
+    public static int index(int x, int y, int z) {
+        if (x < 0 || x >= SIZE_X || y < 0 || y >= SIZE_Y || z < 0 || z >= SIZE_Z) {
+            throw new IndexOutOfBoundsException(
+                    "Local block position outside chunk: (" + x + ", " + y + ", " + z + ")");
+        }
+        return x + SIZE_X * (y + SIZE_Y * z);
+    }
+
+    private static int getInt(byte[] data, int offset) {
+        return (data[offset] & 0xff) << 24 | (data[offset + 1] & 0xff) << 16 | (data[offset + 2] & 0xff) << 8
+                | data[offset + 3] & 0xff;
+    }
+
+    private static void putInt(byte[] data, int offset, int value) {
+        data[offset] = (byte) (value >>> 24);
+        data[offset + 1] = (byte) (value >>> 16);
+        data[offset + 2] = (byte) (value >>> 8);
+        data[offset + 3] = (byte) value;
+    }
+
+    /**
+     * Writes chunk metadata and its compressed payload to the model stream.
+     */
+    public synchronized void writeStream(DataOutput out) throws IOException {
+        out.writeInt(pos.x);
+        out.writeInt(pos.y);
+        out.writeInt(pos.z);
+        out.writeInt(parent);
+        final byte[] compressed = getCompressedBlocks();
+        out.writeInt(compressed.length);
+        out.write(compressed);
+    }
+
+    /**
+     * Reads chunk metadata and compressed payload from the model stream.
+     */
     public void readStream(DataInput in) throws IOException {
-        super.readStream(in);
-        this.chunkSize = in.readInt();
-        this.width = in.readInt();
-        this.height = in.readInt();
-        this.chunks = ExternalizableUtils.readStreamLongObjectMap(in, GameChunkPos::new);
-        for (int i = 0; i < 26; i++) {
-            this.neighbors[i] = in.readInt();
+        pos = new GameBlockPos(in.readInt(), in.readInt(), in.readInt());
+        parent = in.readInt();
+        final int length = in.readInt();
+        if (length < 0 || length > RAW_BYTES + 1024) {
+            throw new IOException("Invalid compressed map chunk length: " + length);
         }
-        this.leaf = in.readBoolean();
-        this.centerExtent.readStream(in);
-        if (isLeaf()) {
-            int size = in.readInt();
-            var buff = new byte[size];
-            in.readFully(buff);
-            var bb = ByteBuffer.allocateDirect(size);
-            bb.put(buff);
-            blocks = Optional.of(new UnsafeBuffer(bb));
-        }
+        final byte[] compressed = new byte[length];
+        in.readFully(compressed);
+        setCompressedBlocks(compressed);
+    }
+
+    private synchronized void writeObject(ObjectOutputStream out) throws IOException {
+        getCompressedBlocks();
+        out.defaultWriteObject();
+    }
+
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        blocks = null;
     }
 }

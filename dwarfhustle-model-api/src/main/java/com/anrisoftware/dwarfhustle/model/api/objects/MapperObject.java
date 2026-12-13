@@ -24,6 +24,7 @@ import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
 import java.io.Serializable;
+import java.util.Optional;
 
 import org.eclipse.collections.api.factory.primitive.LongSets;
 import org.eclipse.collections.api.set.primitive.LongSet;
@@ -44,15 +45,15 @@ import lombok.ToString;
 @EqualsAndHashCode(callSuper = true)
 @Data
 @AutoService(StoredObject.class)
-public class TableObject extends GameObject implements StoredObject {
+public class MapperObject extends GameObject implements StoredObject {
 
-    public static final int OBJECT_TYPE = "TableObject".hashCode();
+    public static final int OBJECT_TYPE = "MapperObject".hashCode();
 
-    public static TableObject getTableObject(ObjectsGetter og, long id) {
+    public static Optional<GameObject> getTableObject(ObjectsGetter og, long id) {
         return og.get(OBJECT_TYPE, id);
     }
 
-    public static void setTableObject(ObjectsSetter os, TableObject gm) {
+    public static void setTableObject(ObjectsSetter os, MapperObject gm) {
         os.set(OBJECT_TYPE, gm);
     }
 
@@ -62,28 +63,28 @@ public class TableObject extends GameObject implements StoredObject {
 
     private long parent;
 
-    private MutableLongSet table;
+    private MutableLongSet objects;
 
-    public TableObject(long id) {
+    public MapperObject(long id) {
         super(id);
-        this.table = LongSets.mutable.empty();
+        this.objects = LongSets.mutable.empty();
     }
 
-    public TableObject(byte[] idbuf) {
+    public MapperObject(byte[] idbuf) {
         super(idbuf);
-        this.table = LongSets.mutable.empty();
+        this.objects = LongSets.mutable.empty();
     }
 
-    public TableObject(long id, long parent, LongSet table) {
+    public MapperObject(long id, long parent, LongSet table) {
         super(id);
         this.parent = parent;
-        this.table = LongSets.mutable.ofAll(table);
+        this.objects = LongSets.mutable.ofAll(table);
     }
 
-    public TableObject(byte[] idbuf, long parent, LongSet table) {
+    public MapperObject(byte[] idbuf, long parent, LongSet table) {
         super(idbuf);
         this.parent = parent;
-        this.table = LongSets.mutable.ofAll(table);
+        this.objects = LongSets.mutable.ofAll(table);
     }
 
     @Override
@@ -95,14 +96,14 @@ public class TableObject extends GameObject implements StoredObject {
     public void writeStream(DataOutput out) throws IOException {
         super.writeStream(out);
         out.writeLong(parent);
-        writeStreamLongCollection(out, table.size(), table);
+        writeStreamLongCollection(out, objects.size(), objects);
     }
 
     @Override
     public void readStream(DataInput in) throws IOException {
         super.readStream(in);
         this.parent = in.readLong();
-        this.table = LongSets.mutable.ofAll(readStreamLongCollection(in));
+        this.objects = LongSets.mutable.ofAll(readStreamLongCollection(in));
     }
 
 }

@@ -23,9 +23,7 @@ import org.eclipse.collections.api.list.primitive.IntList;
 import org.eclipse.collections.api.map.primitive.IntIntMap;
 import org.eclipse.collections.api.map.primitive.IntObjectMap;
 
-import com.anrisoftware.dwarfhustle.model.api.objects.MapChunk;
-import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsGetter;
-import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsSetter;
+import com.anrisoftware.dwarfhustle.model.api.objects.GameMap;
 import com.anrisoftware.dwarfhustle.model.api.vegetations.KnowledgeVegetation;
 import com.anrisoftware.dwarfhustle.model.api.vegetations.Vegetation;
 
@@ -47,9 +45,8 @@ public class VegetationBlockFact extends BlockFact {
     private final IntObjectMap<IntList> materials;
 
     public VegetationBlockFact(AtomicBoolean done, Vegetation v, KnowledgeVegetation k, IntIntMap objects,
-            IntObjectMap<IntList> materials, ObjectsGetter og, ObjectsSetter os, MapChunk chunk, int x, int y, int z,
-            int w, int h, int d) {
-        super(og, os, chunk, x, y, z, w, h, d);
+            IntObjectMap<IntList> materials, GameMap gm, int x, int y, int z) {
+        super(gm, x, y, z);
         this.done = done;
         this.v = v;
         this.k = k;
@@ -86,7 +83,7 @@ public class VegetationBlockFact extends BlockFact {
     }
 
     public boolean isNotOnMapEdge() {
-        return x > 0 && y > 0 && z > 0 && x < w && y < h && z < d;
+        return x > 0 && y > 0 && z > 0 && x < gm.getWidth() && y < gm.getHeight() && z < gm.getDepth();
     }
 
     public void setMaterial(int x, int y, int z, VegetationKnowledgeMaterials o) {

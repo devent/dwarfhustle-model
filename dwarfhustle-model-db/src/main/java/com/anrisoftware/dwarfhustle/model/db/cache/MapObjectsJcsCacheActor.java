@@ -20,6 +20,7 @@ package com.anrisoftware.dwarfhustle.model.db.cache;
 import static com.anrisoftware.dwarfhustle.model.actor.CreateActorMessage.createNamedActor;
 
 import java.time.Duration;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
@@ -156,17 +157,17 @@ public class MapObjectsJcsCacheActor extends AbstractJcsCacheActor {
     }
 
     @Override
-    protected void retrieveValueFromBackend(CacheGetMessage<?> m, Consumer<GameObject> consumer) {
+    protected void retrieveValueFromBackend(CacheGetMessage<?> m, Consumer<Optional<GameObject>> consumer) {
         // retrieved on start
     }
 
     @SuppressWarnings("unchecked")
     @Override
-    protected <T extends GameObject> T getValueFromBackend(int type, long key) {
+    protected <T extends GameObject> Optional<T> getValueFromBackend(int type, long key) {
         final int index = (int) key;
         final var mo = new MapObject(index);
         storeValueBackend(mo);
-        return (T) mo;
+        return Optional.of((T) mo);
     }
 
     @Override

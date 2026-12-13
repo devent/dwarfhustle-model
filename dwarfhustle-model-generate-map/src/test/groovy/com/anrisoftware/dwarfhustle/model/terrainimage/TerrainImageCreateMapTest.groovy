@@ -43,11 +43,8 @@ import com.anrisoftware.dwarfhustle.model.api.objects.GameBlockPos
 import com.anrisoftware.dwarfhustle.model.api.objects.GameMap
 import com.anrisoftware.dwarfhustle.model.api.objects.MapChunk
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsGetter
-import com.anrisoftware.dwarfhustle.model.db.buffers.MapChunkBuffer
 import com.anrisoftware.dwarfhustle.model.db.cache.DwarfhustleModelDbCacheModule
 import com.anrisoftware.dwarfhustle.model.db.cache.StoredObjectsJcsCacheActor
-import com.anrisoftware.dwarfhustle.model.db.lmbd.DwarfhustleModelDbLmbdModule
-import com.anrisoftware.dwarfhustle.model.db.lmbd.MapChunksLmbdStorage.MapChunksLmbdStorageFactory
 import com.anrisoftware.dwarfhustle.model.knowledge.evrete.TerrainKnowledge
 import com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges
 import com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DwarfhustleModelKnowledgePowerloomPlModule
@@ -69,15 +66,12 @@ class TerrainImageCreateMapTest {
 
     static Injector injector
 
-    static MapChunksLmbdStorageFactory chunksStorageFactory
-
     @BeforeAll
     static void setupActor() {
         injector = Guice.createInjector(
                 new DwarfhustleModelActorsModule(),
                 new DwarfhustleModelKnowledgePowerloomPlModule(),
                 new DwarfhustleModelApiObjectsModule(),
-                new DwarfhustleModelDbLmbdModule(),
                 new DwarfhustleModelDbCacheModule(),
                 new AbstractModule() {
                     @Override
@@ -86,8 +80,7 @@ class TerrainImageCreateMapTest {
                                 .build(TerrainImageCreateMapFactory.class))
                     }
                 }
-                )
-        chunksStorageFactory = injector.getInstance(MapChunksLmbdStorageFactory)
+        )
     }
 
     @AfterAll
@@ -133,18 +126,18 @@ class TerrainImageCreateMapTest {
         KnowledgeJcsCacheActor.create(injector, ofSeconds(1)).whenComplete({ cache, ex ->
             if (ex == null) {
                 PowerLoomKnowledgeActor.create(
-                        injector, ofSeconds(1), supplyAsync({
-                            cache
-                        }),
-                        supplyAsync({
-                            {
-                                type, key ->
-                            } as ObjectsGetter
-                        })).
+                                injector, ofSeconds(1), supplyAsync({
+                                    cache
+                                }),
+                                supplyAsync({
+                                    {
+                                        type, key ->
+                                    } as ObjectsGetter
+                                })).
                         whenComplete({ knowledge, pex ->
-                        } ).get()
+                        }).get()
             }
-        } ).get()
+        }).get()
         def terrainKnowledge = new TerrainKnowledge()
         def loaded = new DefaultLoadKnowledges();
         loaded.loadKnowledges({ timeout, type ->
@@ -153,13 +146,9 @@ class TerrainImageCreateMapTest {
         terrainKnowledge.setLoadedKnowledges(loaded)
         def terrain = image.terrain
         def gm = new GameMap(1, terrain.width, terrain.height, terrain.depth)
-        gm.chunkSize = image.chunkSize
-        gm.chunksCount = image.chunksCount
-        def file = format("terrain_%d_%d_%d_%d_%d", gm.width, gm.height, gm.depth, gm.chunkSize, gm.chunksCount)
+        def file = format("terrain_%d_%d_%d_%d_%d", gm.width, gm.height, gm.depth)
         def path = Path.of(tmp.absolutePath, file)
         path.toFile().mkdir()
-        long mapSize = 10 * (long) Math.pow(10, 9);
-        def storage = chunksStorageFactory.create(path, mapSize)
         ActorRef<Message> cacheActor
         StoredObjectsJcsCacheActor.create(injector, ofSeconds(1), supplyAsync({
             storage
@@ -167,7 +156,7 @@ class TerrainImageCreateMapTest {
             storage
         })).whenComplete({ cache, pex ->
             cacheActor = cache
-        } ).get()
+        }).get()
         def createMap = injector.getInstance(TerrainImageCreateMapFactory).create(
                 actor.getObjectGetterAsync(StoredObjectsJcsCacheActor.ID).toCompletableFuture().get(),
                 actor.getObjectSetterAsync(StoredObjectsJcsCacheActor.ID).toCompletableFuture().get(),
@@ -180,9 +169,9 @@ class TerrainImageCreateMapTest {
         }
         if (printBlocks) {
             println "["
-            for (int z = 0; z < terrain.depth; z++) {
-                for (int y = 0; y < terrain.height; y++) {
-                    for (int x = 0; x < terrain.width; x++) {
+            for (int z = 0; z <terrain.depth; z++) {
+                for (int y = 0; y <terrain.height; y++) {
+                    for (int x = 0; x <terrain.width; x++) {
                         def b = MapChunkBuffer.findBlock(root, new GameBlockPos(x, y, z), retriever)
                         println "[$b.pos.x,$b.pos.y,$b.pos.z,$b.parent,$b.material,$b.object,$b.temp,$b.lux,0b$b.p],"
                     }
@@ -192,9 +181,9 @@ class TerrainImageCreateMapTest {
         }
         if (blocksExpected) {
             int i = 0
-            for (int z = 0; z < terrain.depth; z++) {
-                for (int y = 0; y < terrain.height; y++) {
-                    for (int x = 0; x < terrain.width; x++) {
+            for (int z = 0; z <terrain.depth; z++) {
+                for (int y = 0; y <terrain.height; y++) {
+                    for (int x = 0; x <terrain.width; x++) {
                         def b = MapChunkBuffer.findBlock(root, new GameBlockPos(x, y, z), retriever)
                         assert blocksExpected[i][0] == b.pos.x
                         assert blocksExpected[i][1] == b.pos.y

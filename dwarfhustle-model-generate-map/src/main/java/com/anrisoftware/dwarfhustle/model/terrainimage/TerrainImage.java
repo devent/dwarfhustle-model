@@ -28,31 +28,31 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum TerrainImage {
 
-    terrain_2_2_2_1(2, 2, 2, 2, 1, 1),
+    terrain_2_2_2_1(2, 2, 2, 2),
 
-    terrain_4_4_4_2(4, 4, 4, 2, 2, 9),
+    terrain_4_4_4_2(4, 4, 4, 2),
 
-    terrain_8_8_8_4(8, 8, 8, 4, 4, 9),
+    terrain_8_8_8_4(8, 8, 8, 4),
 
-    terrain_32_32_32_4(32, 32, 32, 8, 4, 585),
+    terrain_32_32_32_4(32, 32, 32, 8),
 
-    terrain_32_32_32_8(32, 32, 32, 8, 8, 73),
+    terrain_32_32_32_8(32, 32, 32, 8),
 
-    terrain_128_128_128_16(128, 128, 128, 8, 16, 585),
+    terrain_128_128_128_16(128, 128, 128, 8),
 
-    terrain_128_128_128_32(128, 128, 128, 8, 32, 73),
+    terrain_128_128_128_32(128, 128, 128, 8),
 
-    terrain_256_256_128_16(256, 256, 128, 16, 16, 2633),
+    terrain_256_256_128_16(256, 256, 128, 16),
 
-    terrain_256_256_128_32(256, 256, 128, 16, 32, 329),
+    terrain_256_256_128_32(256, 256, 128, 16),
 
-    terrain_256_256_128_64(256, 256, 128, 16, 64, 41),
+    terrain_256_256_128_64(256, 256, 128, 16),
 
-    terrain_512_512_128_16(512, 512, 128, 16, 16, 10825),
+    terrain_512_512_128_16(512, 512, 128, 16),
 
-    terrain_512_512_128_32(512, 512, 128, 16, 32, 1353),
+    terrain_512_512_128_32(512, 512, 128, 16),
 
-    terrain_512_512_128_64(512, 512, 128, 16, 64, 169),
+    terrain_512_512_128_64(512, 512, 128, 16),
 
     ;
 
@@ -64,12 +64,8 @@ public enum TerrainImage {
 
     public final int columns;
 
-    public final int chunkSize;
-
-    public final int chunksCount;
-
     public TerrainLoadImage getTerrain() {
-        return new TerrainLoadImage(d, h, w, columns, chunkSize);
+        return new TerrainLoadImage(d, h, w, columns);
     }
 
     public int[][][] loadTerrain() throws IOException {

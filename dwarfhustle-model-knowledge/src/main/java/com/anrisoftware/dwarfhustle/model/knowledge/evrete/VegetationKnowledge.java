@@ -17,8 +17,6 @@
  */
 package com.anrisoftware.dwarfhustle.model.knowledge.evrete;
 
-import static com.anrisoftware.dwarfhustle.model.api.objects.MapChunk.getChunk;
-import static com.anrisoftware.dwarfhustle.model.db.buffers.MapChunkBuffer.findChunk;
 import static java.lang.String.format;
 import static org.apache.commons.math3.util.FastMath.floor;
 import static org.apache.commons.math3.util.FastMath.max;
@@ -55,13 +53,11 @@ public class VegetationKnowledge extends AbstractKnowledge {
     public <T extends VegetationBlockFact> void run(AskKnowledge ask, Knowledge knowledge, Vegetation v,
             KnowledgeVegetation k, ObjectsGetter og, ObjectsSetter os, GameMap gm) {
         var session = knowledge.newStatefulSession();
-        final var root = getChunk(og, 0);
         final int x = v.getPos().getX(), y = v.getPos().getY(), z = v.getPos().getZ();
         final int wh = (int) floor(k.getWidthMax() / 2f), hh = (int) floor(k.getHeightMax() / 2f);
         final int x0 = max(x - wh, 0), x1 = min(x + wh, gm.getWidth() - 1);
         final int y0 = max(y - hh, 0), y1 = min(y + hh, gm.getHeight() - 1);
         final int z0 = max(z - k.getDepthMax(), 0), z1 = min(v.getPos().getZ() + k.rootMaxSize, gm.getDepth() - 1);
-        var chunk = findChunk(root, x0, y0, z0, og);
         final var done = new AtomicBoolean(false);
         int radius = 1, x0r, y0r, z0r, x1r, y1r, z1r;
         do {
@@ -75,11 +71,8 @@ public class VegetationKnowledge extends AbstractKnowledge {
             for (int zz = z0r; zz <= z1r; zz++) {
                 for (int yy = y0r; yy <= y1r; yy++) {
                     for (int xx = x0r; xx <= x1r; xx++) {
-                        if (!chunk.isInside(xx, yy, zz)) {
-                            chunk = findChunk(root, xx, yy, zz, og);
-                        }
-                        session.insert(new VegetationBlockFact(done, v, k, getObjects(), getMaterials(), og, os, root,
-                                xx, yy, zz, gm.getWidth(), gm.getHeight(), gm.getDepth()));
+                        session.insert(new VegetationBlockFact(done, v, k, getObjects(), getMaterials(), gm, xx, yy,
+                                zz));
                     }
                 }
             }

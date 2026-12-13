@@ -17,6 +17,7 @@
  */
 package com.anrisoftware.dwarfhustle.model.db.cache;
 
+import java.util.Optional;
 import java.util.function.Consumer;
 
 import com.anrisoftware.dwarfhustle.model.actor.MessageActor.Message;
@@ -37,5 +38,5 @@ public class CacheRetrieveFromBackendMessage extends Message {
 
     public final CacheGetMessage<?> m;
 
-	public final Consumer<GameObject> consumer;
+    public final Consumer<Optional<GameObject>> consumer;
 }

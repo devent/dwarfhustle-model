@@ -45,8 +45,6 @@ public class TerrainLoadImage {
 
     public final int columns;
 
-    public final int chunkSize;
-
     public CompletionStage<int[][][]> loadAsync(File file) {
         return CompletableFuture.supplyAsync(() -> load(file));
     }

@@ -33,7 +33,6 @@ import com.anrisoftware.dwarfhustle.model.actor.ActorSystemProvider
 import com.anrisoftware.dwarfhustle.model.actor.DwarfhustleModelActorsModule
 import com.anrisoftware.dwarfhustle.model.api.objects.DwarfhustleModelApiObjectsModule
 import com.anrisoftware.dwarfhustle.model.db.cache.DwarfhustleModelDbCacheModule
-import com.anrisoftware.dwarfhustle.model.db.lmbd.DwarfhustleModelDbLmbdModule
 import com.anrisoftware.dwarfhustle.model.db.strings.DwarfhustleModelDbStringsModule
 import com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DwarfhustleModelKnowledgePowerloomPlModule
 import com.anrisoftware.dwarfhustle.model.objects.DwarfhustleModelObjectsModule
@@ -55,11 +54,10 @@ class ImporterMapImage2DbAppTest {
                 new DwarfhustleModelKnowledgePowerloomPlModule(),
                 new DwarfhustleModelApiObjectsModule(),
                 new DwarfhustleModelTerrainimageModule(),
-                new DwarfhustleModelDbLmbdModule(),
                 new DwarfhustleModelDbCacheModule(),
                 new DwarfhustleModelObjectsModule(),
                 new DwarfhustleModelDbStringsModule(),
-                )
+        )
     }
 
     @AfterAll

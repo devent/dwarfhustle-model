@@ -17,9 +17,12 @@
  */
 package com.anrisoftware.dwarfhustle.model.db.cache;
 
+import static java.util.Optional.ofNullable;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import java.time.Duration;
+import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
 
@@ -31,6 +34,7 @@ import com.anrisoftware.dwarfhustle.model.actor.MessageActor.Message;
 import com.anrisoftware.dwarfhustle.model.api.objects.GameObject;
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsGetter;
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsSetter;
+import com.anrisoftware.dwarfhustle.model.api.objects.PlaceHolderGameObject;
 import com.anrisoftware.dwarfhustle.model.db.cache.CacheGetMessage.CacheGetSuccessMessage;
 import com.anrisoftware.dwarfhustle.model.db.cache.CacheResponseMessage.CacheErrorMessage;
 import com.anrisoftware.dwarfhustle.model.db.cache.CacheResponseMessage.CacheSuccessMessage;
@@ -236,9 +240,14 @@ public abstract class AbstractJcsCacheActor implements ObjectsGetter, ObjectsSet
     @SuppressWarnings("unchecked")
     protected void handleCacheMiss(@SuppressWarnings("rawtypes") CacheGetMessage m) {
         context.getSelf().tell(new CacheRetrieveFromBackendMessage(m, go -> {
-            cache.put(m.key, go);
-            m.consumer.accept(go);
-            m.replyTo.tell(new CacheGetSuccessMessage<>(m, go));
+            try {
+                GameObject o = go.orElseThrow();
+                cache.put(m.key, o);
+                m.consumer.accept(Optional.of(o));
+                m.replyTo.tell(new CacheGetSuccessMessage<>(m, o));
+            } catch (NoSuchElementException e) {
+                m.replyTo.tell(new CacheErrorMessage<>(m, e));
+            }
         }));
     }
 
@@ -330,7 +339,7 @@ public abstract class AbstractJcsCacheActor implements ObjectsGetter, ObjectsSet
      * }));
      * </pre>
      */
-    protected abstract void retrieveValueFromBackend(CacheGetMessage<?> m, Consumer<GameObject> consumer);
+    protected abstract void retrieveValueFromBackend(CacheGetMessage<?> m, Consumer<Optional<GameObject>> consumer);
 
     /**
      * Returns the value from the database.
@@ -348,7 +357,7 @@ public abstract class AbstractJcsCacheActor implements ObjectsGetter, ObjectsSet
      * return ret.value;
      * </pre>
      */
-    protected abstract <T extends GameObject> T getValueFromBackend(int type, long key);
+    protected abstract <T extends GameObject> Optional<T> getValueFromBackend(int type, long key);
 
     /**
      * Called before the value is cached.
@@ -370,13 +379,12 @@ public abstract class AbstractJcsCacheActor implements ObjectsGetter, ObjectsSet
      */
     @SuppressWarnings("unchecked")
     @Override
-    public <T extends GameObject> T get(int type, long key) {
-        return (T) cache.get(key, () -> supplyValue(type, key));
+    public <T extends GameObject> Optional<T> get(int type, long key) {
+        return ofNullable((T) cache.get(key, () -> supplyValue(type, key).orElse(PlaceHolderGameObject.INSTANCE)));
     }
 
-    private GameObject supplyValue(int type, long key) {
-        var go = getValueFromBackend(type, key);
-        return go;
+    private Optional<GameObject> supplyValue(int type, long key) {
+        return getValueFromBackend(type, key);
     }
 
     @Override
