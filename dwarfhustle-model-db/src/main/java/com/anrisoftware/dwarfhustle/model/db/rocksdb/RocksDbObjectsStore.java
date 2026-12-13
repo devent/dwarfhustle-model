@@ -25,8 +25,8 @@ import java.nio.file.Path;
 import java.util.Objects;
 import java.util.Optional;
 
-import org.apache.fury.Fury;
-import org.apache.fury.config.Language;
+import org.apache.fory.Fory;
+import org.apache.fory.config.Language;
 import org.rocksdb.Options;
 import org.rocksdb.RocksDB;
 import org.rocksdb.RocksDBException;
@@ -41,13 +41,13 @@ import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsSetter;
  * Persistent {@link ObjectsGetter}/{@link ObjectsSetter} backed by RocksDB.
  * <p>
  * Records are keyed by the pair {@code (object type, object id)}. Values are
- * Apache Fury serialized objects prefixed with a small format header. Use a
+ * Apache Fory serialized objects prefixed with a small format header. Use a
  * stable RocksDB directory and keep it open for the lifetime of the store. This
  * class does not provide a spatial index; add one separately if map-area
  * lookups are needed.
  * <p>
- * Fury instances are not shared across threads. RocksDB itself supports
- * concurrent use; the thread-local Fury instances avoid serializing all game
+ * Fory instances are not shared across threads. RocksDB itself supports
+ * concurrent use; the thread-local Fory instances avoid serializing all game
  * access behind a single lock.
  */
 public class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, AutoCloseable {
@@ -63,8 +63,8 @@ public class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, AutoCl
     private final Options options;
     private final WriteOptions writeOptions;
     private final RocksDB db;
-    private final ThreadLocal<Fury> fury = ThreadLocal
-            .withInitial(() -> Fury.builder().withLanguage(Language.JAVA).build());
+    private final ThreadLocal<Fory> fory = ThreadLocal
+            .withInitial(() -> Fory.builder().withLanguage(Language.JAVA).build());
 
     /**
      * Opens or creates a RocksDB store. Each write waits for the WAL to be
@@ -175,7 +175,7 @@ public class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, AutoCl
     }
 
     private byte[] encode(GameObject object) {
-        byte[] serialized = fury.get().serialize(object);
+        byte[] serialized = fory.get().serialize(object);
         return ByteBuffer.allocate(HEADER_SIZE + serialized.length).order(ByteOrder.BIG_ENDIAN).putInt(VALUE_MAGIC)
                 .put(VALUE_FORMAT_VERSION).put(serialized).array();
     }
@@ -191,7 +191,7 @@ public class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, AutoCl
         }
         byte[] serialized = new byte[buffer.remaining()];
         buffer.get(serialized);
-        Object decoded = fury.get().deserialize(serialized);
+        Object decoded = fory.get().deserialize(serialized);
         if (!(decoded instanceof GameObject)) {
             throw new IllegalStateException("Stored value is not a GameObject");
         }
@@ -200,7 +200,7 @@ public class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, AutoCl
 
     @Override
     public void close() {
-        fury.remove();
+        fory.remove();
         db.close();
         writeOptions.close();
         options.close();
