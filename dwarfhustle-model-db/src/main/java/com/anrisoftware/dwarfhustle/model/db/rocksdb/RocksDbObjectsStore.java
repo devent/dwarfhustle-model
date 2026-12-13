@@ -50,7 +50,7 @@ import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsSetter;
  * concurrent use; the thread-local Fury instances avoid serializing all game
  * access behind a single lock.
  */
-public final class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, AutoCloseable {
+public class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, AutoCloseable {
 
     private static final int VALUE_MAGIC = 0x44484F42; // "DHOB"
     private static final byte VALUE_FORMAT_VERSION = 1;
@@ -85,6 +85,7 @@ public final class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, 
      *                   throughput with the usual WAL durability
      * @throws IOException if the directory cannot be prepared
      */
+    @SuppressWarnings("resource")
     public RocksDbObjectsStore(Path directory, boolean syncWrites) throws IOException {
         Objects.requireNonNull(directory, "directory");
         Files.createDirectories(directory);
