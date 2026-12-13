@@ -21,9 +21,6 @@ import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags.EMPTY
 import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags.FILLED;
 import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags.LIQUID;
 import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags.RAMP;
-import static com.anrisoftware.dwarfhustle.model.api.objects.MapChunk.cid2Id;
-import static com.anrisoftware.dwarfhustle.model.api.objects.MapChunk.setChunk;
-import static com.anrisoftware.dwarfhustle.model.api.objects.NeighboringDir.D;
 import static com.anrisoftware.dwarfhustle.model.api.objects.NeighboringDir.DIRS_PERPENDICULAR_SAME_LEVEL;
 import static com.anrisoftware.dwarfhustle.model.api.objects.NeighboringDir.DIRS_SAME_LEVEL;
 import static com.anrisoftware.dwarfhustle.model.api.objects.NeighboringDir.E;
@@ -32,19 +29,13 @@ import static com.anrisoftware.dwarfhustle.model.api.objects.NeighboringDir.S;
 import static com.anrisoftware.dwarfhustle.model.api.objects.NeighboringDir.SE;
 import static com.anrisoftware.dwarfhustle.model.api.objects.NeighboringDir.U;
 import static com.anrisoftware.dwarfhustle.model.api.objects.NeighboringDir.W;
-import static com.anrisoftware.dwarfhustle.model.db.buffers.MapBlockBuffer.calcOff;
-import static com.anrisoftware.dwarfhustle.model.db.buffers.MapChunkBuffer.findChunk;
 
 import com.anrisoftware.dwarfhustle.model.api.objects.GameBlockPos;
+import com.anrisoftware.dwarfhustle.model.api.objects.GameMap;
 import com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags;
 import com.anrisoftware.dwarfhustle.model.api.objects.MapChunk;
 import com.anrisoftware.dwarfhustle.model.api.objects.NeighboringDir;
-import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsGetter;
-import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsSetter;
-import com.anrisoftware.dwarfhustle.model.db.buffers.MapBlockBuffer;
-import com.anrisoftware.dwarfhustle.model.db.buffers.MapChunkBuffer;
 
-import lombok.RequiredArgsConstructor;
 import lombok.ToString;
 
 /**
@@ -52,18 +43,11 @@ import lombok.ToString;
  * <p>
  * 
  */
-@RequiredArgsConstructor
 @ToString
 public class BlockFact {
 
     @ToString.Exclude
-    public final ObjectsGetter getter;
-
-    @ToString.Exclude
-    public final ObjectsSetter setter;
-
-    @ToString.Exclude
-    public final MapChunk root;
+    public final GameMap gm;
 
     public final int x;
 
@@ -77,12 +61,22 @@ public class BlockFact {
 
     public final int d;
 
+    public BlockFact(GameMap gm, int x, int y, int z) {
+        this.gm = gm;
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        this.w = gm.getWidth();
+        this.h = gm.getHeight();
+        this.d = gm.getDepth();
+    }
+
     public GameBlockPos getPos() {
         return new GameBlockPos(x, y, z);
     }
 
     public MapChunk getChunk() {
-        return findChunk(root, x, y, z, getter);
+        return gm.activateChunk(x, y, z);
     }
 
     public int getW1() {
@@ -98,10 +92,9 @@ public class BlockFact {
     }
 
     public void setMaterial(int x, int y, int z, int m) {
-        var chunk = findChunk(root, x, y, z, getter);
-        final int off = calcOff(chunk, x, y, z);
-        MapBlockBuffer.setMaterial(chunk.getBlocks(), off, m);
-        setChunk(setter, chunk);
+        var block = gm.getMapBlock(x, y, z);
+        block.setMaterial(m);
+        gm.setMapBlock(x, y, z, block);
     }
 
     public void setMaterial(int m) {
@@ -109,9 +102,7 @@ public class BlockFact {
     }
 
     public int getMaterial(int x, int y, int z) {
-        var chunk = findChunk(root, x, y, z, getter);
-        final int off = calcOff(chunk, x, y, z);
-        return MapBlockBuffer.getMaterial(chunk.getBlocks(), off);
+        return gm.getMapBlock(x, y, z).getMaterial();
     }
 
     public int getMaterial() {
@@ -119,10 +110,9 @@ public class BlockFact {
     }
 
     public void setObject(int x, int y, int z, int o) {
-        var chunk = findChunk(root, x, y, z, getter);
-        final int off = calcOff(chunk, x, y, z);
-        MapBlockBuffer.setObject(chunk.getBlocks(), off, o);
-        setChunk(setter, chunk);
+        var block = gm.getMapBlock(x, y, z);
+        block.setObject(o);
+        gm.setMapBlock(x, y, z, block);
     }
 
     public void setObject(int o) {
@@ -130,9 +120,7 @@ public class BlockFact {
     }
 
     public int getObject(int x, int y, int z) {
-        var chunk = findChunk(root, x, y, z, getter);
-        final int off = calcOff(chunk, x, y, z);
-        return MapBlockBuffer.getObject(chunk.getBlocks(), off);
+        return gm.getMapBlock(x, y, z).getObject();
     }
 
     public int getObject() {
@@ -140,14 +128,9 @@ public class BlockFact {
     }
 
     public void setProp(int x, int y, int z, int p) {
-        var chunk = findChunk(root, x, y, z, getter);
-        setProp(x, y, z, p, chunk);
-    }
-
-    private void setProp(int x, int y, int z, int p, MapChunk chunk) {
-        final int off = calcOff(chunk, x, y, z);
-        MapBlockBuffer.setProp(chunk.getBlocks(), off, p);
-        setChunk(setter, chunk);
+        var block = gm.getMapBlock(x, y, z);
+        block.setProperties(p);
+        gm.setMapBlock(x, y, z, block);
     }
 
     public void setProp(int p) {
@@ -155,13 +138,7 @@ public class BlockFact {
     }
 
     public int getProp(int x, int y, int z) {
-        var chunk = findChunk(root, x, y, z, getter);
-        return getProp(x, y, z, chunk);
-    }
-
-    private int getProp(int x, int y, int z, MapChunk chunk) {
-        final int off = calcOff(chunk, x, y, z);
-        return MapBlockBuffer.getProp(chunk.getBlocks(), off);
+        return gm.getMapBlock(x, y, z).getP().bits;
     }
 
     public int getProp() {
@@ -181,11 +158,11 @@ public class BlockFact {
     }
 
     public boolean isProp(int x, int y, int z, MapBlockFlags flags, MapChunk chunk) {
-        return isFlag(getProp(x, y, z, chunk), flags.flag);
+        return isProp(x, y, z, flags.flag);
     }
 
     public boolean isProp(int x, int y, int z, int flags, MapChunk chunk) {
-        return isFlag(getProp(x, y, z, chunk), flags);
+        return isProp(x, y, z, flags);
     }
 
     public boolean isProp(int flags) {
@@ -197,9 +174,7 @@ public class BlockFact {
     }
 
     public void addProp(int x, int y, int z, int flags) {
-        var chunk = findChunk(root, x, y, z, getter);
-        int p = getProp(x, y, z, chunk);
-        setProp(x, y, z, p | flags, chunk);
+        setProp(x, y, z, getProp(x, y, z) | flags);
     }
 
     public void addProp(int flags) {
@@ -211,9 +186,7 @@ public class BlockFact {
     }
 
     public void removeProp(int x, int y, int z, int flags) {
-        var chunk = findChunk(root, x, y, z, getter);
-        int p = getProp(x, y, z, chunk);
-        setProp(x, y, z, p & ~flags, chunk);
+        setProp(x, y, z, getProp(x, y, z) & ~flags);
     }
 
     public void removeProp(int flags) {
@@ -225,10 +198,9 @@ public class BlockFact {
     }
 
     public void setTemp(int x, int y, int z, int t) {
-        var chunk = findChunk(root, x, y, z, getter);
-        final int off = calcOff(chunk, x, y, z);
-        MapBlockBuffer.setTemp(chunk.getBlocks(), off, t);
-        setChunk(setter, chunk);
+        var block = gm.getMapBlock(x, y, z);
+        block.setTemp(t);
+        gm.setMapBlock(x, y, z, block);
     }
 
     public void setTemp(int t) {
@@ -236,9 +208,7 @@ public class BlockFact {
     }
 
     public int getTemp(int x, int y, int z) {
-        var chunk = findChunk(root, x, y, z, getter);
-        final int off = calcOff(chunk, x, y, z);
-        return MapBlockBuffer.getTemp(chunk.getBlocks(), off);
+        return gm.getMapBlock(x, y, z).getTemp();
     }
 
     public int getTemp() {
@@ -246,10 +216,9 @@ public class BlockFact {
     }
 
     public void setLux(int x, int y, int z, int l) {
-        var chunk = findChunk(root, x, y, z, getter);
-        final int off = calcOff(chunk, x, y, z);
-        MapBlockBuffer.setLux(chunk.getBlocks(), off, l);
-        setChunk(setter, chunk);
+        var block = gm.getMapBlock(x, y, z);
+        block.setLux(l);
+        gm.setMapBlock(x, y, z, block);
     }
 
     public void setLux(int l) {
@@ -257,9 +226,7 @@ public class BlockFact {
     }
 
     public int getLux(int x, int y, int z) {
-        var chunk = findChunk(root, x, y, z, getter);
-        final int off = calcOff(chunk, x, y, z);
-        return MapBlockBuffer.getLux(chunk.getBlocks(), off);
+        return gm.getMapBlock(x, y, z).getLux();
     }
 
     public int getLux() {
@@ -328,9 +295,8 @@ public class BlockFact {
     }
 
     private boolean isNeighborsFlag(int flag, NeighboringDir... dirs) {
-        var chunk = findChunk(root, x, y, z, getter);
         for (var dir : dirs) {
-            if (!isNeighborFlag(chunk, dir, flag)) {
+            if (!isNeighborFlag(dir, flag)) {
                 return false;
             }
         }
@@ -358,38 +324,14 @@ public class BlockFact {
         return isNeighborsFlag(FILLED.flag, DIRS_SAME_LEVEL);
     }
 
-    private boolean isNeighborFlag(MapChunk chunk, NeighboringDir dir, int flag) {
+    private boolean isNeighborFlag(NeighboringDir dir, int flag) {
         if (!isNeighborsExist(dir)) {
             return false;
         }
         int dx = x + dir.pos.x;
         int dy = y + dir.pos.y;
         int dz = z + dir.pos.z;
-        if (dx < chunk.pos.x) {
-            chunk = getter.get(MapChunk.OBJECT_TYPE, cid2Id(chunk.neighbors[W.ordinal()]));
-            return isNeighborFlag(chunk, dir, flag);
-        }
-        if (dy < chunk.pos.y) {
-            chunk = getter.get(MapChunk.OBJECT_TYPE, cid2Id(chunk.neighbors[N.ordinal()]));
-            return isNeighborFlag(chunk, dir, flag);
-        }
-        if (dz < chunk.pos.z) {
-            chunk = getter.get(MapChunk.OBJECT_TYPE, cid2Id(chunk.neighbors[U.ordinal()]));
-            return isNeighborFlag(chunk, dir, flag);
-        }
-        if (dx >= chunk.pos.ep.x) {
-            chunk = getter.get(MapChunk.OBJECT_TYPE, cid2Id(chunk.neighbors[E.ordinal()]));
-            return isNeighborFlag(chunk, dir, flag);
-        }
-        if (dy >= chunk.pos.ep.y) {
-            chunk = getter.get(MapChunk.OBJECT_TYPE, cid2Id(chunk.neighbors[S.ordinal()]));
-            return isNeighborFlag(chunk, dir, flag);
-        }
-        if (dz >= chunk.pos.ep.z) {
-            chunk = getter.get(MapChunk.OBJECT_TYPE, cid2Id(chunk.neighbors[D.ordinal()]));
-            return isNeighborFlag(chunk, dir, flag);
-        }
-        return isProp(dx, dy, dz, flag, chunk);
+        return isProp(dx, dy, dz, flag);
     }
 
     /**
@@ -397,20 +339,12 @@ public class BlockFact {
      * natural light above the fact block.
      */
     public boolean isLineOfSightUp() {
-        var chunk = findChunk(root, x, y, z, getter);
-        var c = chunk;
         for (int zz = z - 1; zz >= 0;) {
-            if (c.isInside(x, y, zz)) {
-                final int p = getProp(x, y, zz, c);
-                if (!isFlag(p, EMPTY.flag) && !isFlag(p, LIQUID.flag)) {
-                    return false;
-                } else {
-                    zz--;
-                    continue;
-                }
-            } else {
-                c = getter.get(MapChunk.OBJECT_TYPE, cid2Id(c.neighbors[U.ordinal()]));
+            final int p = getProp(x, y, zz);
+            if (!isFlag(p, EMPTY.flag) && !isFlag(p, LIQUID.flag)) {
+                return false;
             }
+            zz--;
         }
         return true;
     }
@@ -422,12 +356,11 @@ public class BlockFact {
         if (!isNeighborsExist(dir)) {
             return -1;
         }
-        var res = MapChunkBuffer.findBlockIndex(chunk, dir.pos, getter);
-        if (res.isValid()) {
-            return res.index;
-        } else {
-            return -1;
-        }
+        final int dx = x + dir.pos.x;
+        final int dy = y + dir.pos.y;
+        final int dz = z + dir.pos.z;
+        return MapChunk.index(Math.floorMod(dx, MapChunk.SIZE_X), Math.floorMod(dy, MapChunk.SIZE_Y),
+                Math.floorMod(dz, MapChunk.SIZE_Z));
     }
 
     public boolean testCornerNw() {
