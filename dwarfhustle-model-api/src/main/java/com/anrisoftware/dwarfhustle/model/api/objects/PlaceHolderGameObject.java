@@ -55,7 +55,9 @@ public final class PlaceHolderGameObject extends GameObject {
         return OBJECT_TYPE;
     }
 
-    /** Preserve singleton identity when deserialized with Java serialization. */
+    /**
+     * Preserve singleton identity when deserialized with Java serialization.
+     */
     private Object readResolve() throws ObjectStreamException {
         return INSTANCE;
     }

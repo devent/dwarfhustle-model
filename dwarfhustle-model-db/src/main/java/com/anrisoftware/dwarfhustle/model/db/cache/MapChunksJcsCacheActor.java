@@ -139,12 +139,12 @@ public class MapChunksJcsCacheActor extends AbstractJcsCacheActor {
     }
 
     @Override
-    protected void retrieveValueFromBackend(CacheGetMessage<?> m, Consumer<GameObject> consumer) {
+    protected void retrieveValueFromBackend(CacheGetMessage<?> m, Consumer<Optional<GameObject>> consumer) {
         consumer.accept(og.get(m.type, m.key));
     }
 
     @Override
-    protected <T extends GameObject> Optional<GameObject> getValueFromBackend(int type, long key) {
+    protected <T extends GameObject> Optional<T> getValueFromBackend(int type, long key) {
         return og.get(type, key);
     }
 

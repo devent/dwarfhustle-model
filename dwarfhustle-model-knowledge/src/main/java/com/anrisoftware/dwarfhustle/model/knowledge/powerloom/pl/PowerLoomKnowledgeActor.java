@@ -25,6 +25,7 @@ import java.io.InputStream;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
@@ -36,7 +37,6 @@ import org.eclipse.collections.api.map.primitive.IntObjectMap;
 import org.eclipse.collections.api.tuple.Pair;
 import org.eclipse.collections.impl.factory.Lists;
 import org.eclipse.collections.impl.tuple.Tuples;
-import org.lable.oss.uniqueid.GeneratorException;
 import org.lable.oss.uniqueid.IDGenerator;
 
 import com.anrisoftware.dwarfhustle.model.actor.ActorSystemProvider;
@@ -407,7 +407,7 @@ public class PowerLoomKnowledgeActor implements KnowledgeGetter {
         ;
     }
 
-    private KnowledgeLoadedObject retrieveKnowledgeLoadedObject(String type) throws GeneratorException {
+    private KnowledgeLoadedObject retrieveKnowledgeLoadedObject(String type) {
         var sb = new StringBuilder();
         sb.append("all (");
         sb.append(type);
@@ -444,12 +444,12 @@ public class PowerLoomKnowledgeActor implements KnowledgeGetter {
     @Override
     @SneakyThrows
     public KnowledgeLoadedObject get(int tid) {
-        KnowledgeLoadedObject klo = kg.get(KnowledgeLoadedObject.OBJECT_TYPE, KnowledgeLoadedObject.kid2Id(tid));
-        if (klo == null) {
-            String type = tidTypeMap.get(tid);
-            klo = retrieveKnowledgeLoadedObject(type);
-            cacheObjects(klo);
-        }
-        return klo;
+        return (KnowledgeLoadedObject) kg.get(KnowledgeLoadedObject.OBJECT_TYPE, KnowledgeLoadedObject.kid2Id(tid))
+                .or(() -> {
+                    String type = tidTypeMap.get(tid);
+                    var klo = retrieveKnowledgeLoadedObject(type);
+                    cacheObjects(klo);
+                    return Optional.of(klo);
+                }).get();
     }
 }

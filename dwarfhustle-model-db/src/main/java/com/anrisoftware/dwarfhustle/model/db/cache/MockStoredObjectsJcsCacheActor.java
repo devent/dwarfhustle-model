@@ -20,6 +20,7 @@ package com.anrisoftware.dwarfhustle.model.db.cache;
 import static com.anrisoftware.dwarfhustle.model.actor.CreateActorMessage.createNamedActor;
 
 import java.time.Duration;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
@@ -133,16 +134,16 @@ public class MockStoredObjectsJcsCacheActor extends AbstractJcsCacheActor {
     }
 
     @Override
-    protected void retrieveValueFromBackend(CacheGetMessage<?> m, Consumer<GameObject> consumer) {
+    protected void retrieveValueFromBackend(CacheGetMessage<?> m, Consumer<Optional<GameObject>> consumer) {
         retrieveGameObject(m.type, m.key, consumer);
     }
 
-    private void retrieveGameObject(int type, long id, Consumer<GameObject> consumer) {
+    private void retrieveGameObject(int type, long id, Consumer<Optional<GameObject>> consumer) {
         consumer.accept(og.get(type, id));
     }
 
     @Override
-    protected <T extends GameObject> T getValueFromBackend(int type, long key) {
+    protected <T extends GameObject> Optional<T> getValueFromBackend(int type, long key) {
         return og.get(type, key);
     }
 

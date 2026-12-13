@@ -47,7 +47,6 @@ import com.anrisoftware.dwarfhustle.model.db.cache.AbstractJcsCacheActor;
 import com.anrisoftware.dwarfhustle.model.db.cache.MapChunksJcsCacheActor;
 import com.anrisoftware.dwarfhustle.model.db.cache.StoredObjectsJcsCacheActor;
 import com.anrisoftware.dwarfhustle.model.db.cache.StringObjectsJcsCacheActor;
-import com.anrisoftware.dwarfhustle.model.db.lmbd.MapChunksLmbdStorage.MapChunksLmbdStorageFactory;
 import com.anrisoftware.dwarfhustle.model.db.strings.StringsLuceneStorage.StringsLuceneStorageFactory;
 import com.anrisoftware.dwarfhustle.model.knowledge.evrete.TerrainKnowledge;
 import com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges;
@@ -129,9 +128,6 @@ public class ImporterMapImage2DbActor {
     @Inject
     @IdsObjects
     private IDGenerator gen;
-
-    @Inject
-    private MapChunksLmbdStorageFactory chunksStorageFactory;
 
     @Inject
     private StringsLuceneStorageFactory stringsStorageFactory;

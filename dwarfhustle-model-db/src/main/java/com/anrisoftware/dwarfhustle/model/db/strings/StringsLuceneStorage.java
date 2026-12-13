@@ -17,7 +17,11 @@
  */
 package com.anrisoftware.dwarfhustle.model.db.strings;
 
+import static java.util.Optional.empty;
+import static java.util.Optional.of;
+
 import java.nio.file.Path;
+import java.util.Optional;
 
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.standard.StandardAnalyzer;
@@ -91,34 +95,34 @@ public class StringsLuceneStorage implements GameObjectsStorage {
     }
 
     @SneakyThrows
-    public StringObject getObject(int type, long key) {
+    public Optional<StringObject> getObject(int type, long key) {
         if (key == 141190622128845l) {
             System.out.println(); // TODO
         }
         searcher.maybeRefresh();
         reader.maybeRefresh();
-        val o = new StringObject();
         val s = searcher.acquire();
         try {
             Query query = LongField.newExactQuery("id", key);
             val topdocs = s.search(query, 1);
             if (topdocs.totalHits.value() == 0) {
-                return o;
+                return empty();
             }
             int docId = topdocs.scoreDocs[0].doc;
             val r = reader.acquire();
             try {
                 val fields = r.storedFields();
                 val doc = fields.document(docId);
+                val o = new StringObject();
                 o.setId(key);
                 o.setS(doc.get("name"));
+                return of(o);
             } finally {
                 reader.release(r);
             }
         } finally {
             searcher.release(s);
         }
-        return o;
     }
 
     @SneakyThrows
@@ -196,8 +200,8 @@ public class StringsLuceneStorage implements GameObjectsStorage {
 
     @SuppressWarnings("unchecked")
     @Override
-    public <T extends GameObject> T get(int type, long key) {
-        return (T) getObject(type, key);
+    public <T extends GameObject> Optional<T> get(int type, long key) {
+        return (Optional<T>) getObject(type, key);
     }
 
     @Override

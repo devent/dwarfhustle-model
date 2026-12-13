@@ -20,6 +20,7 @@ package com.anrisoftware.dwarfhustle.model.db.cache;
 import static com.anrisoftware.dwarfhustle.model.actor.CreateActorMessage.createNamedActor;
 
 import java.time.Duration;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
@@ -135,13 +136,13 @@ public class StringObjectsJcsCacheActor extends AbstractJcsCacheActor {
     }
 
     @Override
-    protected void retrieveValueFromBackend(CacheGetMessage<?> m, Consumer<GameObject> consumer) {
+    protected void retrieveValueFromBackend(CacheGetMessage<?> m, Consumer<Optional<GameObject>> consumer) {
         val go = getValueFromBackend(m.type, m.key);
         consumer.accept(go);
     }
 
     @Override
-    protected <T extends GameObject> T getValueFromBackend(int type, long key) {
+    protected <T extends GameObject> Optional<T> getValueFromBackend(int type, long key) {
         return og.get(type, key);
     }
 

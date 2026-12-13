@@ -26,6 +26,7 @@ import java.io.DataOutput;
 import java.io.IOException;
 import java.io.ObjectInput;
 import java.io.ObjectOutput;
+import java.util.Optional;
 
 import org.eclipse.collections.api.factory.primitive.LongIntMaps;
 import org.eclipse.collections.api.map.primitive.MutableLongIntMap;
@@ -61,17 +62,16 @@ public class MapObject extends GameObject {
         return mo;
     }
 
-    public static MapObject getMapObject(ObjectsGetter og, GameMap gm, GameBlockPos pos) {
+    public static Optional<GameObject> getMapObject(ObjectsGetter og, GameMap gm, GameBlockPos pos) {
         return getMapObject(og, gm, pos.getX(), pos.getY(), pos.getZ());
     }
 
-    public static MapObject getMapObject(ObjectsGetter og, GameMap gm, int x, int y, int z) {
+    public static Optional<GameObject> getMapObject(ObjectsGetter og, GameMap gm, int x, int y, int z) {
         return getMapObject(og, gm, calcIndex(gm, x, y, z));
     }
 
-    public static MapObject getMapObject(ObjectsGetter og, GameMap gm, int index) {
-        final MapObject mo = og.get(MapObject.OBJECT_TYPE, index);
-        return mo;
+    public static Optional<GameObject> getMapObject(ObjectsGetter og, GameMap gm, int index) {
+        return og.get(MapObject.OBJECT_TYPE, index);
     }
 
     /**

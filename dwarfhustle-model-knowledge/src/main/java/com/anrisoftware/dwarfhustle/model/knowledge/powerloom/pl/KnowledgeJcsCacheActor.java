@@ -20,6 +20,7 @@ package com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl;
 import static com.anrisoftware.dwarfhustle.model.actor.CreateActorMessage.createNamedActor;
 
 import java.time.Duration;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
@@ -129,12 +130,12 @@ public class KnowledgeJcsCacheActor extends AbstractJcsCacheActor {
 
     @SuppressWarnings("unchecked")
     @Override
-    public <T extends GameObject> T get(int type, long key) {
-        return (T) cache.get(key);
+    public <T extends GameObject> Optional<T> get(int type, long key) {
+        return Optional.of((T) cache.get(key));
     }
 
     @Override
-    protected void retrieveValueFromBackend(CacheGetMessage<?> m, Consumer<GameObject> consumer) {
+    protected void retrieveValueFromBackend(CacheGetMessage<?> m, Consumer<Optional<GameObject>> consumer) {
         // nop
     }
 
@@ -149,7 +150,7 @@ public class KnowledgeJcsCacheActor extends AbstractJcsCacheActor {
     }
 
     @Override
-    protected <T extends GameObject> T getValueFromBackend(int type, long key) {
+    protected <T extends GameObject> Optional<T> getValueFromBackend(int type, long key) {
         throw new UnsupportedOperationException();
     }
 
