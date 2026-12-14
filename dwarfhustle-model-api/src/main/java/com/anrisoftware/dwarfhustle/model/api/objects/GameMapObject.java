@@ -20,8 +20,6 @@ package com.anrisoftware.dwarfhustle.model.api.objects;
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
-import java.io.ObjectInput;
-import java.io.ObjectOutput;
 import java.io.Serializable;
 
 import lombok.Data;
@@ -129,16 +127,6 @@ public abstract class GameMapObject extends GameObject implements StoredObject, 
 
     public void setPos(GameBlockPos pos) {
         this.pos.set(pos);
-    }
-
-    @Override
-    public void writeExternal(ObjectOutput out) throws IOException {
-        writeStream(out);
-    }
-
-    @Override
-    public void readExternal(ObjectInput in) throws IOException, ClassNotFoundException {
-        readStream(in);
     }
 
     @Override

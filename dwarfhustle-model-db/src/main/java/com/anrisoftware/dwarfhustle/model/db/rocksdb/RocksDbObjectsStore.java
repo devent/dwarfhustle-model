@@ -36,6 +36,7 @@ import org.rocksdb.WriteOptions;
 import com.anrisoftware.dwarfhustle.model.api.objects.GameObject;
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsGetter;
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsSetter;
+import com.anrisoftware.dwarfhustle.model.db.fory.ForyClassRegistration;
 
 /**
  * Persistent {@link ObjectsGetter}/{@link ObjectsSetter} backed by RocksDB.
@@ -63,8 +64,10 @@ public class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, AutoCl
     private final Options options;
     private final WriteOptions writeOptions;
     private final RocksDB db;
-    private final ThreadLocal<Fory> fory = ThreadLocal
-            .withInitial(() -> Fory.builder().withLanguage(Language.JAVA).build());
+    private final ThreadLocal<Fory> fory = ThreadLocal.withInitial(() -> {
+        var fory = Fory.builder().withLanguage(Language.JAVA).build();
+        return ForyClassRegistration.register(fory);
+    });
 
     /**
      * Opens or creates a RocksDB store. Each write waits for the WAL to be

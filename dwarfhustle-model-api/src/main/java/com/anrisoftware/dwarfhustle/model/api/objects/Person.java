@@ -17,6 +17,10 @@
  */
 package com.anrisoftware.dwarfhustle.model.api.objects;
 
+import java.io.DataInput;
+import java.io.DataOutput;
+import java.io.IOException;
+
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -35,11 +39,13 @@ public class Person extends GameMovingObject {
 
     public static final int OBJECT_TYPE = Person.class.getSimpleName().hashCode();
 
-    public String firstName;
+    public static final String NAME_NOT_SET = "NAME_NOT_SET";
 
-    public String secondName;
+    public String firstName = NAME_NOT_SET;
 
-    public String lastName;
+    public String secondName = NAME_NOT_SET;
+
+    public String lastName = NAME_NOT_SET;
 
     public Person(long id) {
         super(id);
@@ -52,6 +58,22 @@ public class Person extends GameMovingObject {
     @Override
     public int getObjectType() {
         return OBJECT_TYPE;
+    }
+
+    @Override
+    public void writeStream(DataOutput out) throws IOException {
+        super.writeStream(out);
+        out.writeUTF(firstName);
+        out.writeUTF(secondName);
+        out.writeUTF(lastName);
+    }
+
+    @Override
+    public void readStream(DataInput in) throws IOException {
+        super.readStream(in);
+        this.firstName = in.readUTF();
+        this.secondName = in.readUTF();
+        this.lastName = in.readUTF();
     }
 
 }

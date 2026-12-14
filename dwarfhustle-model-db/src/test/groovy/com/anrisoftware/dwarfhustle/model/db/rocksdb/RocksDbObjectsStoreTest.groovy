@@ -27,6 +27,9 @@ import com.anrisoftware.dwarfhustle.model.api.objects.GameMap
 import com.anrisoftware.dwarfhustle.model.api.objects.MapChunk
 import com.anrisoftware.dwarfhustle.model.api.objects.Person
 
+/**
+ * @see RocksDbObjectsStore
+ */
 class RocksDbObjectsStoreTest {
 
     @Test

@@ -71,11 +71,6 @@ public class MapChunk implements Serializable {
     public GameBlockPos pos = new GameBlockPos();
 
     /**
-     * Parent chunk ID, if applicable.
-     */
-    public int parent;
-
-    /**
      * Compressed independent frame for this chunk.
      */
     private byte[] compressedBlocks;
@@ -93,11 +88,6 @@ public class MapChunk implements Serializable {
         this.pos = Objects.requireNonNull(pos, "pos");
         this.blocks = new byte[RAW_BYTES];
         initializeEmptyBlocks(this.blocks);
-    }
-
-    public MapChunk(int parent, GameBlockPos pos) {
-        this(pos);
-        this.parent = parent;
     }
 
     private static void initializeEmptyBlocks(byte[] data) {
@@ -224,10 +214,7 @@ public class MapChunk implements Serializable {
      * Writes chunk metadata and its compressed payload to the model stream.
      */
     public synchronized void writeStream(DataOutput out) throws IOException {
-        out.writeInt(pos.x);
-        out.writeInt(pos.y);
-        out.writeInt(pos.z);
-        out.writeInt(parent);
+        pos.writeStream(out);
         final byte[] compressed = getCompressedBlocks();
         out.writeInt(compressed.length);
         out.write(compressed);
@@ -237,8 +224,7 @@ public class MapChunk implements Serializable {
      * Reads chunk metadata and compressed payload from the model stream.
      */
     public void readStream(DataInput in) throws IOException {
-        pos = new GameBlockPos(in.readInt(), in.readInt(), in.readInt());
-        parent = in.readInt();
+        pos.readStream(in);
         final int length = in.readInt();
         if (length < 0 || length > RAW_BYTES + 1024) {
             throw new IOException("Invalid compressed map chunk length: " + length);

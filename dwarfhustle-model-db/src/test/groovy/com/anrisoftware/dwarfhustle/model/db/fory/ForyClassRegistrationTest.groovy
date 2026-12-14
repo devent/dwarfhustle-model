@@ -32,9 +32,7 @@ class ForyClassRegistrationTest {
     void registers_classes_from_classpath_resource() {
         def fory = Fory.builder().withLanguage(Language.JAVA).requireClassRegistration(true).build()
         def pos = new GameChunkPos(1, 2, 3, 4, 5, 6)
-
         ForyClassRegistration.register(fory)
-
         assert fory.deserialize(fory.serialize(pos)) == pos
     }
 }

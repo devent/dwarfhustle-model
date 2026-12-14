@@ -17,6 +17,10 @@
  */
 package com.anrisoftware.dwarfhustle.model.api.objects;
 
+import java.io.DataInput;
+import java.io.DataOutput;
+import java.io.IOException;
+
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -59,6 +63,36 @@ public abstract class GameMovingObject extends GameMapObject {
 
     public GameMovingObject(byte[] idbuf) {
         super(idbuf);
+    }
+
+    @Override
+    public void writeStream(DataOutput out) throws IOException {
+        super.writeStream(out);
+        out.writeFloat(xx);
+        out.writeFloat(xy);
+        out.writeFloat(xz);
+        out.writeFloat(vx);
+        out.writeFloat(vy);
+        out.writeFloat(vz);
+        out.writeFloat(rx);
+        out.writeFloat(ry);
+        out.writeFloat(rz);
+        out.writeFloat(rw);
+    }
+
+    @Override
+    public void readStream(DataInput in) throws IOException {
+        super.readStream(in);
+        this.xx = in.readFloat();
+        this.xy = in.readFloat();
+        this.xz = in.readFloat();
+        this.vx = in.readFloat();
+        this.vy = in.readFloat();
+        this.vz = in.readFloat();
+        this.rx = in.readFloat();
+        this.ry = in.readFloat();
+        this.rz = in.readFloat();
+        this.rw = in.readFloat();
     }
 
 }

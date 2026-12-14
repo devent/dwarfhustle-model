@@ -32,20 +32,25 @@ import org.apache.fory.Fory;
  * Registers the classes listed in the {@code fory-classes.txt} classpath
  * resource with a Fory instance.
  */
-public final class ForyClassRegistration {
+public class ForyClassRegistration {
 
     public static final String RESOURCE_NAME = "fory-classes.txt";
 
     private ForyClassRegistration() {
     }
 
-    public static void register(Fory fory) throws IOException, ClassNotFoundException {
+    public static Fory register(Fory fory) throws ForyClassRegistrationException {
         Objects.requireNonNull(fory, "fory");
         var classLoader = Thread.currentThread().getContextClassLoader();
         if (classLoader == null) {
             classLoader = ForyClassRegistration.class.getClassLoader();
         }
-        register(fory, classLoader);
+        try {
+            register(fory, classLoader);
+        } catch (ClassNotFoundException | IOException e) {
+            throw new ForyClassRegistrationException("Error register classes for fory", e);
+        }
+        return fory;
     }
 
     private static void register(Fory fory, ClassLoader classLoader) throws IOException, ClassNotFoundException {

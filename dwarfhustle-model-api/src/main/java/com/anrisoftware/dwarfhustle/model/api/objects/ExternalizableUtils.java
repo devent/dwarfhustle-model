@@ -383,7 +383,7 @@ public class ExternalizableUtils {
      * Writes the keys and values of the {@link Multimap} to stream.
      */
     public static void writeStreamLongIntMultimap(DataOutput out, Multimap<Long, Integer> map) throws IOException {
-        out.writeInt(map.size());
+        out.writeInt(map.sizeDistinct());
         for (final var keysValues : map.keyMultiValuePairsView()) {
             out.writeInt(keysValues.getTwo().size());
             out.writeLong(keysValues.getOne());
@@ -416,7 +416,7 @@ public class ExternalizableUtils {
      * Writes the keys and values of the {@link Multimap} to stream.
      */
     public static void writeStreamIntLongMultimap(DataOutput out, Multimap<Integer, Long> map) throws IOException {
-        out.writeInt(map.size());
+        out.writeInt(map.sizeDistinct());
         for (final var keysValues : map.keyMultiValuePairsView()) {
             out.writeInt(keysValues.getTwo().size());
             out.writeInt(keysValues.getOne());
@@ -449,7 +449,7 @@ public class ExternalizableUtils {
      * Writes the keys and values of the {@link Multimap} to stream.
      */
     public static void writeStreamIntIntMultimap(DataOutput out, Multimap<Integer, Integer> map) throws IOException {
-        out.writeInt(map.size());
+        out.writeInt(map.sizeDistinct());
         for (final var keysValues : map.keyMultiValuePairsView()) {
             out.writeInt(keysValues.getTwo().size());
             out.writeInt(keysValues.getOne());
