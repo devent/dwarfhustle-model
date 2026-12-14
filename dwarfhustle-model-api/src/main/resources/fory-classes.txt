@@ -1,0 +1,3 @@
+# Fully qualified class names registered with Fory.
+com.anrisoftware.dwarfhustle.model.api.objects.GameBlockPos
+com.anrisoftware.dwarfhustle.model.api.objects.GameChunkPos
