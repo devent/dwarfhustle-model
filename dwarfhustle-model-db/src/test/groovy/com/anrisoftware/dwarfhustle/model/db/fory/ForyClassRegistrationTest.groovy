@@ -15,12 +15,17 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
-package com.anrisoftware.dwarfhustle.model.api.objects
+package com.anrisoftware.dwarfhustle.model.db.fory
 
 import org.apache.fory.Fory
 import org.apache.fory.config.Language
 import org.junit.jupiter.api.Test
 
+import com.anrisoftware.dwarfhustle.model.api.objects.GameChunkPos
+
+/**
+ * @see ForyClassRegistration
+ */
 class ForyClassRegistrationTest {
 
     @Test
