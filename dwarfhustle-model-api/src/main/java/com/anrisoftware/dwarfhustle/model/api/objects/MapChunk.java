@@ -17,6 +17,7 @@
  */
 package com.anrisoftware.dwarfhustle.model.api.objects;
 
+import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.getInt;
 import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlock.BLOCK_BYTES;
 import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlock.initializeEmptyBlocks;
 import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlock.readMapBlock;
@@ -95,8 +96,15 @@ public class MapChunk implements Serializable {
     public synchronized MapBlock getBlock(int x, int y, int z) {
         final int index = index(x, y, z);
         final int offset = index * BLOCK_BYTES;
-        final byte[] data = activate();
+        final byte[] data = activateBytes();
         return readMapBlock(new MapBlock(new GameBlockPos(pos.x + x, pos.y + y, pos.z + z)), data, offset);
+    }
+
+    /**
+     * Read the packed properties using local coordinates in the range [0, 16).
+     */
+    synchronized int getBlockProperties(int x, int y, int z) {
+        return getInt(activateBytes(), index(x, y, z) * BLOCK_BYTES);
     }
 
     /**
@@ -105,7 +113,7 @@ public class MapChunk implements Serializable {
     public synchronized void setBlock(int x, int y, int z, MapBlock block) {
         Objects.requireNonNull(block, "block");
         final int offset = index(x, y, z) * BLOCK_BYTES;
-        final byte[] data = activate();
+        final byte[] data = activateBytes();
         writeMapBlock(block, data, offset);
         compressedBlocks = null;
     }

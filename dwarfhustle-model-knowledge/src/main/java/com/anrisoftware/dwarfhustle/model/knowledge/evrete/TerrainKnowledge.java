@@ -56,6 +56,7 @@ public class TerrainKnowledge extends AbstractKnowledge {
      */
     public <T extends BlockFact> void runTerrainUpdateRules(ObjectsGetter og, ObjectsSetter os, Knowledge knowledge,
             GameMap gm) {
+        gm.prepareLineOfSightCache();
         var session = knowledge.newStatefulSession();
         for (MapChunk chunk : gm.getChunks()) {
             var pos = chunk.getPos();

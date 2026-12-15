@@ -24,6 +24,8 @@ import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils
 import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.writeStreamIntLongMultimap;
 import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.writeStreamIntObjectMap;
 import static com.anrisoftware.dwarfhustle.model.api.objects.GameBlockPos.calcIndex;
+import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags.EMPTY;
+import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags.LIQUID;
 
 import java.io.DataInput;
 import java.io.DataOutput;
@@ -32,6 +34,7 @@ import java.io.ObjectInput;
 import java.io.ObjectOutput;
 import java.io.Serializable;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -50,8 +53,11 @@ import org.eclipse.collections.impl.factory.Multimaps;
 
 import com.google.auto.service.AutoService;
 
+import lombok.AccessLevel;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.SneakyThrows;
 import lombok.ToString;
 import lombok.val;
@@ -135,6 +141,36 @@ public class GameMap extends GameObject implements StoredObject {
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private transient volatile MapChunk activeChunk;
+
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private transient int[] lineOfSightBlockerByColumn;
+
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private transient boolean lineOfSightCacheUnavailable;
+
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private transient int lineOfSightCacheWidth;
+
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private transient int lineOfSightCacheHeight;
+
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private transient int lineOfSightCacheDepth;
 
     public GameMap() {
         final MutableIntObjectMap<AtomicInteger> filledBlocks = IntObjectMaps.mutable.withInitialCapacity(100);
@@ -238,6 +274,7 @@ public class GameMap extends GameObject implements StoredObject {
             throw new IllegalArgumentException("Chunk origin must align to the chunk grid: " + chunk.pos);
         }
         chunks.put(chunkKey(x, y, z), chunk);
+        invalidateLineOfSightCache();
     }
 
     public synchronized void removeChunk(MapChunk chunk) {
@@ -245,6 +282,7 @@ public class GameMap extends GameObject implements StoredObject {
             return;
         }
         chunks.remove(chunkKey(chunk.pos.x, chunk.pos.y, chunk.pos.z));
+        invalidateLineOfSightCache();
         if (activeChunk == chunk) {
             chunk.deactivate();
             activeChunk = null;
@@ -300,7 +338,102 @@ public class GameMap extends GameObject implements StoredObject {
     public synchronized void setMapBlock(int x, int y, int z, MapBlock block) {
         checkBounds(x, y, z);
         final MapChunk chunk = activateChunk(x, y, z);
-        chunk.setBlock(x - chunk.pos.x, y - chunk.pos.y, z - chunk.pos.z, block);
+        final int localX = x - chunk.pos.x;
+        final int localY = y - chunk.pos.y;
+        final int localZ = z - chunk.pos.z;
+        final int previousProperties = chunk.getBlockProperties(localX, localY, localZ);
+        if (((previousProperties ^ block.getP().bits) & (EMPTY.flag | LIQUID.flag)) != 0) {
+            invalidateLineOfSightCache();
+        }
+        chunk.setBlock(localX, localY, localZ, block);
+    }
+
+    /**
+     * Precomputes the first opaque block in each vertical column so later
+     * line-of-sight queries avoid repeatedly activating chunks.
+     */
+    public synchronized void prepareLineOfSightCache() {
+        invalidateLineOfSightCache();
+        ensureLineOfSightCache();
+    }
+
+    public synchronized boolean isLineOfSightUp(int x, int y, int z) {
+        checkBounds(x, y, z);
+        ensureLineOfSightCache();
+        if (lineOfSightCacheUnavailable) {
+            for (int zz = z - 1; zz >= 0; zz--) {
+                final int properties = getMapBlock(x, y, zz).getP().bits;
+                if ((properties & (EMPTY.flag | LIQUID.flag)) == 0) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return lineOfSightBlockerByColumn[x + width * y] >= z;
+    }
+
+    private void ensureLineOfSightCache() {
+        if ((lineOfSightBlockerByColumn != null || lineOfSightCacheUnavailable)
+                && lineOfSightCacheWidth == width && lineOfSightCacheHeight == height
+                && lineOfSightCacheDepth == depth) {
+            return;
+        }
+        invalidateLineOfSightCache();
+        lineOfSightCacheWidth = width;
+        lineOfSightCacheHeight = height;
+        lineOfSightCacheDepth = depth;
+
+        final long expectedChunks = (long) ((width + MapChunk.SIZE_X - 1) / MapChunk.SIZE_X)
+                * ((height + MapChunk.SIZE_Y - 1) / MapChunk.SIZE_Y)
+                * ((depth + MapChunk.SIZE_Z - 1) / MapChunk.SIZE_Z);
+        if (chunks.size() != expectedChunks) {
+            lineOfSightCacheUnavailable = true;
+            return;
+        }
+
+        final int[] blockers = new int[Math.multiplyExact(width, height)];
+        Arrays.fill(blockers, depth);
+        final int chunksWide = (width + MapChunk.SIZE_X - 1) / MapChunk.SIZE_X;
+        final int chunksHigh = (height + MapChunk.SIZE_Y - 1) / MapChunk.SIZE_Y;
+        final int chunksDeep = (depth + MapChunk.SIZE_Z - 1) / MapChunk.SIZE_Z;
+        for (int cy = 0; cy < chunksHigh; cy++) {
+            final int y0 = cy * MapChunk.SIZE_Y;
+            for (int cx = 0; cx < chunksWide; cx++) {
+                final int x0 = cx * MapChunk.SIZE_X;
+                for (int cz = 0; cz < chunksDeep; cz++) {
+                    final int z0 = cz * MapChunk.SIZE_Z;
+                    final MapChunk chunk = activateChunk(x0, y0, z0);
+                    final int maxX = Math.min(width, x0 + MapChunk.SIZE_X);
+                    final int maxY = Math.min(height, y0 + MapChunk.SIZE_Y);
+                    final int maxZ = Math.min(depth, z0 + MapChunk.SIZE_Z);
+                    for (int worldY = y0; worldY < maxY; worldY++) {
+                        for (int worldX = x0; worldX < maxX; worldX++) {
+                            final int column = worldX + width * worldY;
+                            if (blockers[column] != depth) {
+                                continue;
+                            }
+                            for (int worldZ = z0; worldZ < maxZ; worldZ++) {
+                                final int properties = chunk.getBlockProperties(worldX - x0, worldY - y0,
+                                        worldZ - z0);
+                                if ((properties & (EMPTY.flag | LIQUID.flag)) == 0) {
+                                    blockers[column] = worldZ;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        lineOfSightBlockerByColumn = blockers;
+    }
+
+    private void invalidateLineOfSightCache() {
+        lineOfSightBlockerByColumn = null;
+        lineOfSightCacheUnavailable = false;
+        lineOfSightCacheWidth = 0;
+        lineOfSightCacheHeight = 0;
+        lineOfSightCacheDepth = 0;
     }
 
     public MapChunk getActiveChunk() {
@@ -432,6 +565,7 @@ public class GameMap extends GameObject implements StoredObject {
 
         chunks.clear();
         activeChunk = null;
+        invalidateLineOfSightCache();
         final int marker = in.readInt();
         if (marker != CHUNKS_STREAM_MAGIC) {
             throw new IOException("Invalid GameMap chunk stream marker: " + Integer.toHexString(marker));

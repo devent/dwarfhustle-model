@@ -28,6 +28,30 @@ import org.junit.jupiter.api.io.TempDir
 class GameMapTest {
 
     @Test
+    void line_of_sight_cache_updates_when_transparency_changes() {
+        def gameMap = new GameMap(1L, 16, 16, 16)
+        def chunk = new MapChunk(new GameBlockPos(0, 0, 0))
+        gameMap.addChunk(chunk)
+
+        (0..<16).each { z ->
+            def block = new MapBlock(new GameBlockPos(2, 3, z))
+            block.setProperties(MapBlockFlags.EMPTY.flag)
+            chunk.setBlock(2, 3, z, block)
+        }
+        chunk.setBlock(2, 3, 5, new MapBlock(new GameBlockPos(2, 3, 5)))
+
+        gameMap.prepareLineOfSightCache()
+        assert gameMap.isLineOfSightUp(2, 3, 5)
+        assert !gameMap.isLineOfSightUp(2, 3, 6)
+
+        def transparentBlock = new MapBlock(new GameBlockPos(2, 3, 5))
+        transparentBlock.setProperties(MapBlockFlags.LIQUID.flag)
+        gameMap.setMapBlock(2, 3, 5, transparentBlock)
+
+        assert gameMap.isLineOfSightUp(2, 3, 6)
+    }
+
+    @Test
     void externalize_game_map_with_person_objects(@TempDir Path dir) {
         def gameMap = new GameMap(1L, 16, 16, 16)
         gameMap.addChunk(new MapChunk(new GameBlockPos(0, 0, 0)))

@@ -339,14 +339,7 @@ public class BlockFact {
      * natural light above the fact block.
      */
     public boolean isLineOfSightUp() {
-        for (int zz = z - 1; zz >= 0;) {
-            final int p = getProp(x, y, zz);
-            if (!isFlag(p, EMPTY.flag) && !isFlag(p, LIQUID.flag)) {
-                return false;
-            }
-            zz--;
-        }
-        return true;
+        return gm.isLineOfSightUp(x, y, z);
     }
 
     /**
