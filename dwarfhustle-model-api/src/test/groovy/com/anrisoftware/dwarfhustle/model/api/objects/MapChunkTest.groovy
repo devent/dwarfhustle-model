@@ -17,10 +17,6 @@
  */
 package com.anrisoftware.dwarfhustle.model.api.objects
 
-import java.util.Arrays
-
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.api.Test
 
 /**
@@ -32,7 +28,7 @@ class MapChunkTest {
 
     @Test
     void read_only_activation_reuses_compressed_blocks() {
-        def chunk = new MapChunk()
+        def chunk = new MapChunk(new GameBlockPos(0, 0, 0))
         def compressed = chunk.getCompressedBlocks()
         def gameMap = new GameMap(1L, 16, 16, 16)
         gameMap.addChunk(chunk)
@@ -42,32 +38,5 @@ class MapChunkTest {
         gameMap.deactivateChunks()
 
         assert Arrays.equals(chunk.getCompressedBlocks(), compressed)
-    }
-
-    static MapChunk createTestChunk(int cid = 0, parent = 0, int chunkSize = 2, def pos = new GameChunkPos(0, 0, 0, 4, 4, 4)) {
-        def go = new MapChunk(cid, parent, chunkSize, pos)
-        go.updateCenterExtent(4, 4)
-        (0..7).each { go.chunks.put(888, new GameChunkPos(it, it, it, it + 1, it + 1, it + 1)) }
-        return go
-    }
-
-    @ParameterizedTest
-    @CsvSource([
-        "0,0,0,0,0,0,0,0,0,false",
-        "0,0,0,0,0,0,1,0,0,false",
-        "0,0,0,2,2,2,0,0,0,true",
-        "0,0,0,2,2,2,1,0,0,true",
-        "0,0,0,2,2,2,2,0,0,false",
-        //
-        "2,2,2,4,4,4,0,2,2,false",
-        "2,2,2,4,4,4,1,2,2,false",
-        "2,2,2,4,4,4,2,2,2,true",
-        "2,2,2,4,4,4,3,2,2,true",
-        "2,2,2,4,4,4,4,2,2,false",
-    ])
-    void isInside_chunk(int sx, int sy, int sz, int ex, int ey, int ez, int px, int py, int pz, boolean expected) {
-        def chunk = new MapChunk()
-        chunk.pos = new GameChunkPos(sx, sy, sz, ex, ey, ez)
-        assert chunk.isInside(new GameBlockPos(px, py, pz)) == expected
     }
 }

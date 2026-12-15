@@ -110,9 +110,11 @@ class TerrainImageCreateMapTest {
         //args << of(TerrainImage.terrain_512_512_128_32, false, null)
         //args << of(TerrainImage.terrain_512_512_128_64, false, null)
         //
+        // took 534 seconds, 8.9 minutes
+        args << of(TerrainImage.terrain_128_128_128_8, false, null)
         //        args << of(TerrainImage.terrain_128_128_128_16, false, null)
         //        args << of(TerrainImage.terrain_128_128_128_32, false, null)
-        args << of(TerrainImage.terrain_256_256_128_16, false, null)
+        //args << of(TerrainImage.terrain_256_256_128_16, false, null)
         //        args << of(TerrainImage.terrain_256_256_128_32, false, null)
         //        args << of(TerrainImage.terrain_256_256_128_64, false, null)
         Stream.of(args as Object[])
@@ -129,7 +131,9 @@ class TerrainImageCreateMapTest {
                                 injector, ofSeconds(1), supplyAsync({
                                     cache
                                 }),
-                                supplyAsync({ { type, key ->
+                                supplyAsync({
+                                    {
+                                        type, key ->
                                     } as ObjectsGetter
                                 })).
                         whenComplete({ knowledge, pex ->

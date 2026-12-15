@@ -19,7 +19,6 @@ package com.anrisoftware.dwarfhustle.model.knowledge.evrete;
 
 import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags.EMPTY;
 import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags.FILLED;
-import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags.LIQUID;
 import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags.RAMP;
 import static com.anrisoftware.dwarfhustle.model.api.objects.NeighboringDir.DIRS_PERPENDICULAR_SAME_LEVEL;
 import static com.anrisoftware.dwarfhustle.model.api.objects.NeighboringDir.DIRS_SAME_LEVEL;
@@ -41,7 +40,7 @@ import lombok.ToString;
 /**
  * Terrain block fact.
  * <p>
- * 
+ *
  */
 @ToString
 public class BlockFact {
