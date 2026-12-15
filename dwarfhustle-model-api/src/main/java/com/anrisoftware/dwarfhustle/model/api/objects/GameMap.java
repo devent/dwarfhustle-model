@@ -189,8 +189,7 @@ public class GameMap extends GameObject implements StoredObject {
         this.width = width;
         this.height = height;
         this.depth = depth;
-        final MutableIntObjectMap<AtomicInteger> filledBlocks = IntObjectMaps.mutable
-                .withInitialCapacity(width * height * depth);
+        final MutableIntObjectMap<AtomicInteger> filledBlocks = IntObjectMaps.mutable.withInitialCapacity(100);
         this.filledBlocks = filledBlocks.asSynchronized();
         final MutableIntList selectedBlocks = IntLists.mutable.empty();
         this.selectedBlocks = selectedBlocks.asSynchronized();
