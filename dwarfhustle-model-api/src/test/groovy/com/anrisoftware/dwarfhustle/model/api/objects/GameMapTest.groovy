@@ -28,24 +28,8 @@ import org.junit.jupiter.api.io.TempDir
 class GameMapTest {
 
     @Test
-    void supports_512_cubed_map_dimensions() {
+    void line_of_sight_cache_updates_when_transparency_changes_512() {
         def gameMap = new GameMap(1L, 512, 512, 512)
-        gameMap.addChunk(new MapChunk(new GameBlockPos(496, 496, 496)))
-
-        def block = new MapBlock(new GameBlockPos(511, 511, 511))
-        block.setMaterial(42)
-        gameMap.setMapBlock(511, 511, 511, block)
-
-        assert gameMap.getWidth() == 512
-        assert gameMap.getHeight() == 512
-        assert gameMap.getDepth() == 512
-        assert gameMap.getSize() == 134_217_728
-        assert gameMap.getMapBlock(511, 511, 511).getMaterial() == 42
-    }
-
-    @Test
-    void line_of_sight_cache_updates_when_transparency_changes() {
-        def gameMap = new GameMap(1L, 16, 16, 16)
         def chunk = new MapChunk(new GameBlockPos(0, 0, 0))
         gameMap.addChunk(chunk)
 

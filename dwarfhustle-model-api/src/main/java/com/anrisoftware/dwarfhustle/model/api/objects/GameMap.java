@@ -152,7 +152,7 @@ public class GameMap extends GameObject implements StoredObject {
     @ToString.Exclude
     @Getter(AccessLevel.NONE)
     @Setter(AccessLevel.NONE)
-    private transient boolean lineOfSightCacheUnavailable;
+    private transient int[] lineOfSightScannedThroughByColumn;
 
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
@@ -348,8 +348,7 @@ public class GameMap extends GameObject implements StoredObject {
     }
 
     /**
-     * Precomputes the first opaque block in each vertical column so later
-     * line-of-sight queries avoid repeatedly activating chunks.
+     * Initializes the per-column cache used by line-of-sight queries.
      */
     public synchronized void prepareLineOfSightCache() {
         invalidateLineOfSightCache();
@@ -359,20 +358,29 @@ public class GameMap extends GameObject implements StoredObject {
     public synchronized boolean isLineOfSightUp(int x, int y, int z) {
         checkBounds(x, y, z);
         ensureLineOfSightCache();
-        if (lineOfSightCacheUnavailable) {
-            for (int zz = z - 1; zz >= 0; zz--) {
-                final int properties = getMapBlock(x, y, zz).getP().bits;
-                if ((properties & (EMPTY.flag | LIQUID.flag)) == 0) {
-                    return false;
-                }
-            }
+        final int column = x + width * y;
+        final int blocker = lineOfSightBlockerByColumn[column];
+        if (blocker >= 0) {
+            return blocker >= z;
+        }
+        final int scannedThrough = lineOfSightScannedThroughByColumn[column];
+        if (scannedThrough >= z) {
             return true;
         }
-        return lineOfSightBlockerByColumn[x + width * y] >= z;
+        for (int zz = scannedThrough; zz < z; zz++) {
+            final int properties = getMapBlock(x, y, zz).getP().bits;
+            if ((properties & (EMPTY.flag | LIQUID.flag)) == 0) {
+                lineOfSightBlockerByColumn[column] = zz;
+                lineOfSightScannedThroughByColumn[column] = zz + 1;
+                return false;
+            }
+        }
+        lineOfSightScannedThroughByColumn[column] = z;
+        return true;
     }
 
     private void ensureLineOfSightCache() {
-        if ((lineOfSightBlockerByColumn != null || lineOfSightCacheUnavailable)
+        if (lineOfSightBlockerByColumn != null && lineOfSightScannedThroughByColumn != null
                 && lineOfSightCacheWidth == width && lineOfSightCacheHeight == height
                 && lineOfSightCacheDepth == depth) {
             return;
@@ -381,55 +389,14 @@ public class GameMap extends GameObject implements StoredObject {
         lineOfSightCacheWidth = width;
         lineOfSightCacheHeight = height;
         lineOfSightCacheDepth = depth;
-
-        final long expectedChunks = (long) ((width + MapChunk.SIZE_X - 1) / MapChunk.SIZE_X)
-                * ((height + MapChunk.SIZE_Y - 1) / MapChunk.SIZE_Y)
-                * ((depth + MapChunk.SIZE_Z - 1) / MapChunk.SIZE_Z);
-        if (chunks.size() != expectedChunks) {
-            lineOfSightCacheUnavailable = true;
-            return;
-        }
-
-        final int[] blockers = new int[Math.multiplyExact(width, height)];
-        Arrays.fill(blockers, depth);
-        final int chunksWide = (width + MapChunk.SIZE_X - 1) / MapChunk.SIZE_X;
-        final int chunksHigh = (height + MapChunk.SIZE_Y - 1) / MapChunk.SIZE_Y;
-        final int chunksDeep = (depth + MapChunk.SIZE_Z - 1) / MapChunk.SIZE_Z;
-        for (int cy = 0; cy < chunksHigh; cy++) {
-            final int y0 = cy * MapChunk.SIZE_Y;
-            for (int cx = 0; cx < chunksWide; cx++) {
-                final int x0 = cx * MapChunk.SIZE_X;
-                for (int cz = 0; cz < chunksDeep; cz++) {
-                    final int z0 = cz * MapChunk.SIZE_Z;
-                    final MapChunk chunk = activateChunk(x0, y0, z0);
-                    final int maxX = Math.min(width, x0 + MapChunk.SIZE_X);
-                    final int maxY = Math.min(height, y0 + MapChunk.SIZE_Y);
-                    final int maxZ = Math.min(depth, z0 + MapChunk.SIZE_Z);
-                    for (int worldY = y0; worldY < maxY; worldY++) {
-                        for (int worldX = x0; worldX < maxX; worldX++) {
-                            final int column = worldX + width * worldY;
-                            if (blockers[column] != depth) {
-                                continue;
-                            }
-                            for (int worldZ = z0; worldZ < maxZ; worldZ++) {
-                                final int properties = chunk.getBlockProperties(worldX - x0, worldY - y0,
-                                        worldZ - z0);
-                                if ((properties & (EMPTY.flag | LIQUID.flag)) == 0) {
-                                    blockers[column] = worldZ;
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        lineOfSightBlockerByColumn = blockers;
+        lineOfSightBlockerByColumn = new int[Math.multiplyExact(width, height)];
+        Arrays.fill(lineOfSightBlockerByColumn, -1);
+        lineOfSightScannedThroughByColumn = new int[Math.multiplyExact(width, height)];
     }
 
     private void invalidateLineOfSightCache() {
         lineOfSightBlockerByColumn = null;
-        lineOfSightCacheUnavailable = false;
+        lineOfSightScannedThroughByColumn = null;
         lineOfSightCacheWidth = 0;
         lineOfSightCacheHeight = 0;
         lineOfSightCacheDepth = 0;
