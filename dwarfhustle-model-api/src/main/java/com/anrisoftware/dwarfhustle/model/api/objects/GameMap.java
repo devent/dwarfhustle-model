@@ -275,7 +275,7 @@ public class GameMap extends GameObject implements StoredObject {
             if (activeChunk != null) {
                 activeChunk.deactivate();
             }
-            chunk.activate();
+            chunk.activateForMap();
             activeChunk = chunk;
         }
         return chunk;

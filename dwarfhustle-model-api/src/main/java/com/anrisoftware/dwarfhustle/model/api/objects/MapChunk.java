@@ -114,6 +114,12 @@ public class MapChunk implements Serializable {
      * Activate/decompress this chunk. GameMap manages that only one is active.
      */
     public synchronized byte[] activate() {
+        final byte[] data = activateBytes();
+        compressedBlocks = null;
+        return data;
+    }
+
+    synchronized byte[] activateForMap() {
         return activateBytes();
     }
 
@@ -138,7 +144,7 @@ public class MapChunk implements Serializable {
      */
     public synchronized void deactivate() {
         if (blocks != null) {
-            compressedBlocks = Zstd.compress(blocks, ZSTD_LEVEL);
+            compressIfNeeded();
             blocks = null;
         }
     }
@@ -148,13 +154,18 @@ public class MapChunk implements Serializable {
     }
 
     /**
-     * Returns a compressed snapshot, refreshing the frame if data is active.
+     * Returns a compressed snapshot, creating a new frame if the active data
+     * has changed.
      */
     public synchronized byte[] getCompressedBlocks() {
-        if (blocks != null) {
+        compressIfNeeded();
+        return compressedBlocks == null ? new byte[0] : Arrays.copyOf(compressedBlocks, compressedBlocks.length);
+    }
+
+    private void compressIfNeeded() {
+        if (blocks != null && compressedBlocks == null) {
             compressedBlocks = Zstd.compress(blocks, ZSTD_LEVEL);
         }
-        return compressedBlocks == null ? new byte[0] : Arrays.copyOf(compressedBlocks, compressedBlocks.length);
     }
 
     /**

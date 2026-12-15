@@ -17,8 +17,11 @@
  */
 package com.anrisoftware.dwarfhustle.model.api.objects
 
+import java.util.Arrays
+
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.api.Test
 
 /**
  * @see MapChunk
@@ -26,6 +29,20 @@ import org.junit.jupiter.params.provider.CsvSource
  * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
  */
 class MapChunkTest {
+
+    @Test
+    void read_only_activation_reuses_compressed_blocks() {
+        def chunk = new MapChunk()
+        def compressed = chunk.getCompressedBlocks()
+        def gameMap = new GameMap(1L, 16, 16, 16)
+        gameMap.addChunk(chunk)
+
+        gameMap.activateChunk(0, 0, 0)
+        chunk.getBlock(0, 0, 0)
+        gameMap.deactivateChunks()
+
+        assert Arrays.equals(chunk.getCompressedBlocks(), compressed)
+    }
 
     static MapChunk createTestChunk(int cid = 0, parent = 0, int chunkSize = 2, def pos = new GameChunkPos(0, 0, 0, 4, 4, 4)) {
         def go = new MapChunk(cid, parent, chunkSize, pos)
