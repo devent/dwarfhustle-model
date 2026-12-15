@@ -17,6 +17,11 @@
  */
 package com.anrisoftware.dwarfhustle.model.api.objects;
 
+import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlock.BLOCK_BYTES;
+import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlock.initializeEmptyBlocks;
+import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlock.readMapBlock;
+import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlock.writeMapBlock;
+
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
@@ -53,12 +58,6 @@ public class MapChunk implements Serializable {
 
     public static final int BLOCK_COUNT = SIZE_X * SIZE_Y * SIZE_Z;
 
-    /**
-     * Packed record: flags, parent, material, object, temperature and lux (six
-     * ints).
-     */
-    public static final int BLOCK_BYTES = Integer.BYTES * 6;
-
     public static final int RAW_BYTES = BLOCK_COUNT * BLOCK_BYTES;
 
     public static final int OBJECT_TYPE = MapChunk.class.getSimpleName().hashCode();
@@ -87,14 +86,7 @@ public class MapChunk implements Serializable {
     public MapChunk(GameBlockPos pos) {
         this.pos = Objects.requireNonNull(pos, "pos");
         this.blocks = new byte[RAW_BYTES];
-        initializeEmptyBlocks(this.blocks);
-    }
-
-    private static void initializeEmptyBlocks(byte[] data) {
-        for (int i = 0; i < BLOCK_COUNT; i++) {
-            putInt(data, i * BLOCK_BYTES + 2 * Integer.BYTES, -1); // material
-            putInt(data, i * BLOCK_BYTES + 3 * Integer.BYTES, -1); // object
-        }
+        initializeEmptyBlocks(this.blocks, BLOCK_COUNT);
     }
 
     /**
@@ -104,14 +96,7 @@ public class MapChunk implements Serializable {
         final int index = index(x, y, z);
         final int offset = index * BLOCK_BYTES;
         final byte[] data = activate();
-        final MapBlock block = new MapBlock(new GameBlockPos(pos.x + x, pos.y + y, pos.z + z));
-        block.p = new PropertiesSet(getInt(data, offset));
-        block.parent = getInt(data, offset + Integer.BYTES);
-        block.material = getInt(data, offset + 2 * Integer.BYTES);
-        block.object = getInt(data, offset + 3 * Integer.BYTES);
-        block.temp = getInt(data, offset + 4 * Integer.BYTES);
-        block.lux = getInt(data, offset + 5 * Integer.BYTES);
-        return block;
+        return readMapBlock(new MapBlock(new GameBlockPos(pos.x + x, pos.y + y, pos.z + z)), data, offset);
     }
 
     /**
@@ -121,12 +106,7 @@ public class MapChunk implements Serializable {
         Objects.requireNonNull(block, "block");
         final int offset = index(x, y, z) * BLOCK_BYTES;
         final byte[] data = activate();
-        putInt(data, offset, block.p == null ? 0 : block.p.bits);
-        putInt(data, offset + Integer.BYTES, block.parent);
-        putInt(data, offset + 2 * Integer.BYTES, block.material);
-        putInt(data, offset + 3 * Integer.BYTES, block.object);
-        putInt(data, offset + 4 * Integer.BYTES, block.temp);
-        putInt(data, offset + 5 * Integer.BYTES, block.lux);
+        writeMapBlock(block, data, offset);
         compressedBlocks = null;
     }
 
@@ -141,7 +121,7 @@ public class MapChunk implements Serializable {
         if (blocks == null) {
             if (compressedBlocks == null) {
                 blocks = new byte[RAW_BYTES];
-                initializeEmptyBlocks(blocks);
+                initializeEmptyBlocks(blocks, BLOCK_COUNT);
             } else {
                 blocks = Zstd.decompress(compressedBlocks, RAW_BYTES);
                 if (blocks.length != RAW_BYTES) {
@@ -196,18 +176,6 @@ public class MapChunk implements Serializable {
                     "Local block position outside chunk: (" + x + ", " + y + ", " + z + ")");
         }
         return x + SIZE_X * (y + SIZE_Y * z);
-    }
-
-    private static int getInt(byte[] data, int offset) {
-        return (data[offset] & 0xff) << 24 | (data[offset + 1] & 0xff) << 16 | (data[offset + 2] & 0xff) << 8
-                | data[offset + 3] & 0xff;
-    }
-
-    private static void putInt(byte[] data, int offset, int value) {
-        data[offset] = (byte) (value >>> 24);
-        data[offset + 1] = (byte) (value >>> 16);
-        data[offset + 2] = (byte) (value >>> 8);
-        data[offset + 3] = (byte) value;
     }
 
     /**

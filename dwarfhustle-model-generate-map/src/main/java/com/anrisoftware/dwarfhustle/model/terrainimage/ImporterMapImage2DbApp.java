@@ -306,14 +306,12 @@ public class ImporterMapImage2DbApp {
      * @param image the {@link TerrainLoadImage}
      * @return the ID of the {@link GameMap}
      */
-    public GameMap createGameMap(Properties p, TerrainLoadImage image, int chunksCount, WorldMap wm, long name)
+    public GameMap createGameMap(Properties p, TerrainLoadImage image, WorldMap wm, long name)
             throws GeneratorException {
         var gm = new GameMap(gen.generate(), image.width, image.height, image.depth);
         wm.addMap(gm);
         wm.setCurrentMap(gm.getId());
         gm.setWorld(wm.getId());
-        gm.setChunkSize(image.chunkSize);
-        gm.setChunksCount(chunksCount);
         gm.setArea(MapArea.create(50.99819f, 10.98348f, 50.96610f, 11.05610f));
         gm.setTimeZone(ZoneOffset.ofHours(1));
         gm.setCameraPos(0.0f, 0.0f, 83.0f);

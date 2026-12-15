@@ -26,6 +26,7 @@ import com.anrisoftware.dwarfhustle.model.api.objects.GameBlockPos
 import com.anrisoftware.dwarfhustle.model.api.objects.GameMap
 import com.anrisoftware.dwarfhustle.model.api.objects.MapChunk
 import com.anrisoftware.dwarfhustle.model.api.objects.Person
+import com.anrisoftware.dwarfhustle.model.api.objects.WorldMap
 
 /**
  * @see RocksDbObjectsStore
@@ -34,8 +35,13 @@ class RocksDbObjectsStoreTest {
 
     @Test
     void stores_game_map_with_person_objects(@TempDir Path dir) {
+        def worldMap = new WorldMap(1L)
+
         def gameMap = new GameMap(1L, 16, 16, 16)
         gameMap.addChunk(new MapChunk(new GameBlockPos(0, 0, 0)))
+
+        worldMap.addMap(gameMap)
+        worldMap.setCurrentMap(gameMap.id)
 
         def person1 = new Person(101L)
         person1.setMap(gameMap.id)
@@ -53,14 +59,19 @@ class RocksDbObjectsStoreTest {
         gameMap.addTypeObject(Person.OBJECT_TYPE, person2.id)
 
         new RocksDbObjectsStore(dir).withCloseable { store ->
+            store.set(WorldMap.OBJECT_TYPE, worldMap)
             store.set(GameMap.OBJECT_TYPE, gameMap)
             store.set(Person.OBJECT_TYPE, person1)
             store.set(Person.OBJECT_TYPE, person2)
 
+            def restoredWorld = store.get(WorldMap.OBJECT_TYPE, 1L).orElseThrow()
             def restoredMap = store.get(GameMap.OBJECT_TYPE, gameMap.id).orElseThrow()
             def restoredPerson1 = store.get(Person.OBJECT_TYPE, person1.id).orElseThrow()
             def restoredPerson2 = store.get(Person.OBJECT_TYPE, person2.id).orElseThrow()
 
+            assert restoredWorld.id == worldMap.id
+            assert restoredWorld.currentMap == worldMap.currentMap
+            assert restoredWorld.maps == worldMap.maps
             assert restoredMap.id == gameMap.id
             assert restoredMap.getChunksCount() == 1
             assert restoredMap.getObjectForType(Person.OBJECT_TYPE).containsAll([person1.id, person2.id])

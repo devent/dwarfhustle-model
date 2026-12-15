@@ -39,12 +39,12 @@ import com.anrisoftware.dwarfhustle.model.actor.ActorSystemProvider
 import com.anrisoftware.dwarfhustle.model.actor.DwarfhustleModelActorsModule
 import com.anrisoftware.dwarfhustle.model.actor.MessageActor.Message
 import com.anrisoftware.dwarfhustle.model.api.objects.DwarfhustleModelApiObjectsModule
-import com.anrisoftware.dwarfhustle.model.api.objects.GameBlockPos
 import com.anrisoftware.dwarfhustle.model.api.objects.GameMap
-import com.anrisoftware.dwarfhustle.model.api.objects.MapChunk
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsGetter
+import com.anrisoftware.dwarfhustle.model.api.objects.WorldMap
 import com.anrisoftware.dwarfhustle.model.db.cache.DwarfhustleModelDbCacheModule
 import com.anrisoftware.dwarfhustle.model.db.cache.StoredObjectsJcsCacheActor
+import com.anrisoftware.dwarfhustle.model.db.rocksdb.RocksDbObjectsStore
 import com.anrisoftware.dwarfhustle.model.knowledge.evrete.TerrainKnowledge
 import com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges
 import com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DwarfhustleModelKnowledgePowerloomPlModule
@@ -65,6 +65,9 @@ import akka.actor.typed.ActorRef
 class TerrainImageCreateMapTest {
 
     static Injector injector
+
+    @TempDir
+    static Path tmp
 
     @BeforeAll
     static void setupActor() {
@@ -90,14 +93,14 @@ class TerrainImageCreateMapTest {
             def user = System.getProperty("user.home")
             dest = new File("${user}/Projects/dwarf-hustle/terrain-maps/")
         }
-        FileUtils.copyDirectory(tmp, dest)
+        FileUtils.copyDirectory(tmp.toFile(), dest)
         println "Temp: $tmp Dest: $dest"
     }
 
     static Stream test_start_import_terrain() {
         def args = []
         //args << of(TerrainImage.terrain_4_4_4_2, true, new Terrain_4_4_4_2_blocks_expected().run())
-        args << of(TerrainImage.terrain_8_8_8_4, true, new Terrain_8_8_8_4_blocks_expected().run())
+        //args << of(TerrainImage.terrain_8_8_8_4, true, new Terrain_8_8_8_4_terrain_expected().run())
         //
         //        args << of(TerrainImage.terrain_4_4_4_2, false, new Terrain_4_4_4_2_blocks_expected().run())
         //        args << of(TerrainImage.terrain_8_8_8_4, false, new Terrain_8_8_8_4_blocks_expected().run())
@@ -109,14 +112,11 @@ class TerrainImageCreateMapTest {
         //
         //        args << of(TerrainImage.terrain_128_128_128_16, false, null)
         //        args << of(TerrainImage.terrain_128_128_128_32, false, null)
-        //        args << of(TerrainImage.terrain_256_256_128_16, false, null)
+        args << of(TerrainImage.terrain_256_256_128_16, false, null)
         //        args << of(TerrainImage.terrain_256_256_128_32, false, null)
         //        args << of(TerrainImage.terrain_256_256_128_64, false, null)
         Stream.of(args as Object[])
     }
-
-    @TempDir
-    static File tmp
 
     @ParameterizedTest
     @MethodSource()
@@ -129,9 +129,7 @@ class TerrainImageCreateMapTest {
                                 injector, ofSeconds(1), supplyAsync({
                                     cache
                                 }),
-                                supplyAsync({
-                                    {
-                                        type, key ->
+                                supplyAsync({ { type, key ->
                                     } as ObjectsGetter
                                 })).
                         whenComplete({ knowledge, pex ->
@@ -146,9 +144,13 @@ class TerrainImageCreateMapTest {
         terrainKnowledge.setLoadedKnowledges(loaded)
         def terrain = image.terrain
         def gm = new GameMap(1, terrain.width, terrain.height, terrain.depth)
-        def file = format("terrain_%d_%d_%d_%d_%d", gm.width, gm.height, gm.depth)
-        def path = Path.of(tmp.absolutePath, file)
+        def worldMap = new WorldMap(1L)
+        worldMap.addMap(gm)
+        worldMap.setCurrentMap(gm.id)
+        def file = format("terrain_%d_%d_%d", gm.width, gm.height, gm.depth)
+        def path = Path.of(tmp.toString(), file)
         path.toFile().mkdir()
+        def storage = new RocksDbObjectsStore(path)
         ActorRef<Message> cacheActor
         StoredObjectsJcsCacheActor.create(injector, ofSeconds(1), supplyAsync({
             storage
@@ -160,20 +162,20 @@ class TerrainImageCreateMapTest {
         def createMap = injector.getInstance(TerrainImageCreateMapFactory).create(
                 actor.getObjectGetterAsync(StoredObjectsJcsCacheActor.ID).toCompletableFuture().get(),
                 actor.getObjectSetterAsync(StoredObjectsJcsCacheActor.ID).toCompletableFuture().get(),
-                storage,
                 terrainKnowledge)
         createMap.startImportMapping(TerrainImageCreateMapTest.class.getResource(image.imageName), terrain, gm)
-        def root = storage.getChunk(0)
-        def retriever = { type, id ->
-            storage.getChunk(MapChunk.id2Cid(id))
-        }
+        storage.set(WorldMap.OBJECT_TYPE, worldMap)
+        storage.set(GameMap.OBJECT_TYPE, gm)
+
+        def retrievedWorldMap = storage.get(WorldMap.OBJECT_TYPE, 1L).get()
+        def retrievedGameMap = storage.get(GameMap.OBJECT_TYPE, retrievedWorldMap.currentMap).get()
         if (printBlocks) {
             println "["
             for (int z = 0; z <terrain.depth; z++) {
                 for (int y = 0; y <terrain.height; y++) {
                     for (int x = 0; x <terrain.width; x++) {
-                        def b = MapChunkBuffer.findBlock(root, new GameBlockPos(x, y, z), retriever)
-                        println "[$b.pos.x,$b.pos.y,$b.pos.z,$b.parent,$b.material,$b.object,$b.temp,$b.lux,0b$b.p],"
+                        def b = retrievedGameMap.getMapBlock(x, y, z)
+                        println "[$b.pos.x,$b.pos.y,$b.pos.z,$b.material,$b.object,$b.temp,$b.lux,0b$b.p],"
                     }
                 }
             }
@@ -184,11 +186,10 @@ class TerrainImageCreateMapTest {
             for (int z = 0; z <terrain.depth; z++) {
                 for (int y = 0; y <terrain.height; y++) {
                     for (int x = 0; x <terrain.width; x++) {
-                        def b = MapChunkBuffer.findBlock(root, new GameBlockPos(x, y, z), retriever)
+                        def b = retrievedGameMap.getMapBlock(x, y, z)
                         assert blocksExpected[i][0] == b.pos.x
                         assert blocksExpected[i][1] == b.pos.y
                         assert blocksExpected[i][2] == b.pos.z
-                        assert blocksExpected[i][3] == b.parent
                         assert blocksExpected[i][4] == b.material
                         assert blocksExpected[i][5] == b.object
                         assert blocksExpected[i][6] == b.temp

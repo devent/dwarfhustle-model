@@ -501,4 +501,22 @@ public class ExternalizableUtils {
         return list;
     }
 
+    /**
+     * Reads one {@link Integer} from the byte array.
+     */
+    public static int getInt(byte[] data, int offset) {
+        return (data[offset] & 0xff) << 24 | (data[offset + 1] & 0xff) << 16 | (data[offset + 2] & 0xff) << 8
+                | data[offset + 3] & 0xff;
+    }
+
+    /**
+     * Writes one {@link Integer} in the byte array.
+     */
+    public static void putInt(byte[] data, int offset, int value) {
+        data[offset] = (byte) (value >>> 24);
+        data[offset + 1] = (byte) (value >>> 16);
+        data[offset + 2] = (byte) (value >>> 8);
+        data[offset + 3] = (byte) value;
+    }
+
 }

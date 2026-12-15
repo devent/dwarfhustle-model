@@ -144,6 +144,7 @@ public class WorldMap extends GameObject implements StoredObject {
         out.writeFloat(distanceLon);
         out.writeLong(time.toInstant(ZoneOffset.UTC).getEpochSecond());
         writeStreamLongCollection(out, maps.size(), maps);
+        out.writeLong(currentMap);
     }
 
     @Override
@@ -154,5 +155,6 @@ public class WorldMap extends GameObject implements StoredObject {
         this.distanceLon = in.readFloat();
         this.time = LocalDateTime.ofEpochSecond(in.readLong(), 0, ZoneOffset.UTC);
         this.maps = LongSets.mutable.ofAll(readStreamLongCollection(in));
+        this.currentMap = in.readLong();
     }
 }

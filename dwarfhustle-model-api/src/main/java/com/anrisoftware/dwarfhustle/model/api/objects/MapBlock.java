@@ -17,6 +17,9 @@
  */
 package com.anrisoftware.dwarfhustle.model.api.objects;
 
+import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.getInt;
+import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.putInt;
+
 import java.io.Serializable;
 
 import lombok.Getter;
@@ -60,14 +63,55 @@ public class MapBlock implements Serializable {
     public static final String OBJECT_TYPE = MapBlock.class.getSimpleName();
 
     /**
+     * Size of packed record in bytes (no need to store the position because it is
+     * passed on with the constructor or with a getter method):
+     * <ul>
+     * <li>material
+     * <li>object
+     * <li>temp
+     * <li>lux
+     * <li>p
+     */
+    public static final int BLOCK_BYTES = Integer.BYTES * 5;
+
+    /**
+     * Initialize the byte array with empty and default values for a
+     * {@link MapBlock}.
+     */
+    public static void initializeEmptyBlocks(byte[] data, int blockCount) {
+        for (int i = 0; i < blockCount; i++) {
+            putInt(data, i * BLOCK_BYTES + 1 * Integer.BYTES, -1); // material
+            putInt(data, i * BLOCK_BYTES + 2 * Integer.BYTES, -1); // object
+        }
+    }
+
+    /**
+     * Reads the {@link MapBlock} from the byte array and returns it.
+     */
+    public static MapBlock readMapBlock(MapBlock block, byte[] data, int offset) {
+        block.p = new PropertiesSet(getInt(data, offset + 0 * Integer.BYTES));
+        block.material = getInt(data, offset + 1 * Integer.BYTES);
+        block.object = getInt(data, offset + 2 * Integer.BYTES);
+        block.temp = getInt(data, offset + 3 * Integer.BYTES);
+        block.lux = getInt(data, offset + 4 * Integer.BYTES);
+        return block;
+    }
+
+    /**
+     * Writes the {@link MapBlock} in the byte array.
+     */
+    public static void writeMapBlock(MapBlock block, byte[] data, int offset) {
+        putInt(data, offset + 0 * Integer.BYTES, block.p.bits);
+        putInt(data, offset + 1 * Integer.BYTES, block.material);
+        putInt(data, offset + 2 * Integer.BYTES, block.object);
+        putInt(data, offset + 3 * Integer.BYTES, block.temp);
+        putInt(data, offset + 4 * Integer.BYTES, block.lux);
+    }
+
+    /**
      * The {@link GameBlockPos} of the block.
      */
     public GameBlockPos pos = new GameBlockPos();
-
-    /**
-     * CID of the parent {@link MapChunk}.
-     */
-    public int parent = 0;
 
     /**
      * RID of the material.
@@ -75,7 +119,8 @@ public class MapBlock implements Serializable {
     public int material = -1;
 
     /**
-     * RID of the object.
+     * RID of the object which determines the block type (normal, ramp corner,
+     * ramp).
      */
     public int object = -1;
 
@@ -91,7 +136,7 @@ public class MapBlock implements Serializable {
 
     /**
      * Bit field that defines the properties of the map block.
-     * 
+     *
      * <pre>
      * Exclusive Flags:
      * 00000000 00000000 Block is hidden.
@@ -117,11 +162,6 @@ public class MapBlock implements Serializable {
     }
 
     public MapBlock(GameBlockPos pos) {
-        this.pos = pos;
-    }
-
-    public MapBlock(int parent, GameBlockPos pos) {
-        this.parent = parent;
         this.pos = pos;
     }
 

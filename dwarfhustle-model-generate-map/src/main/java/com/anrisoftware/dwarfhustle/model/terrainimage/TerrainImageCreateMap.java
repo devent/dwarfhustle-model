@@ -25,6 +25,9 @@ import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultL
 import java.io.IOException;
 import java.net.URL;
 import java.util.Map;
+import java.util.NoSuchElementException;
+
+import org.evrete.api.Knowledge;
 
 import com.anrisoftware.dwarfhustle.model.api.objects.GameBlockPos;
 import com.anrisoftware.dwarfhustle.model.api.objects.GameMap;
@@ -32,7 +35,7 @@ import com.anrisoftware.dwarfhustle.model.api.objects.MapBlock;
 import com.anrisoftware.dwarfhustle.model.api.objects.MapChunk;
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsGetter;
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsSetter;
-import com.anrisoftware.dwarfhustle.model.db.api.MapChunksStorage;
+import com.anrisoftware.dwarfhustle.model.knowledge.evrete.BlockFact;
 import com.anrisoftware.dwarfhustle.model.knowledge.evrete.TerrainKnowledge;
 import com.google.inject.assistedinject.Assisted;
 
@@ -50,8 +53,7 @@ import lombok.extern.slf4j.Slf4j;
 public class TerrainImageCreateMap {
 
     public interface TerrainImageCreateMapFactory {
-        TerrainImageCreateMap create(ObjectsGetter getter, ObjectsSetter setter, MapChunksStorage storage,
-                TerrainKnowledge terrainKnowledge);
+        TerrainImageCreateMap create(ObjectsGetter getter, ObjectsSetter setter, TerrainKnowledge terrainKnowledge);
     }
 
     private static final Map<Integer, Integer> terrainImageMapping;
@@ -72,32 +74,35 @@ public class TerrainImageCreateMap {
     @Assisted
     private TerrainKnowledge terrainKnowledge;
 
-    public void startImport(URL url, TerrainLoadImage image, GameMap gameMap) throws IOException {
-        startImport0(url, image, gameMap, false);
+    public void startImport(URL url, TerrainLoadImage image, GameMap gm) throws IOException {
+        startImport0(url, image, gm, false);
     }
 
-    public void startImportMapping(URL url, TerrainLoadImage image, GameMap gameMap) throws IOException {
-        startImport0(url, image, gameMap, true);
+    public void startImportMapping(URL url, TerrainLoadImage image, GameMap gm) throws IOException {
+        startImport0(url, image, gm, true);
     }
 
-    private void startImport0(URL url, TerrainLoadImage image, GameMap gameMap, boolean useMapping) throws IOException {
+    private void startImport0(URL url, TerrainLoadImage image, GameMap gm, boolean useMapping) throws IOException {
         var terrain = image.load(url);
-        final int width = gameMap.getWidth();
-        final int height = gameMap.getHeight();
-        final int depth = gameMap.getDepth();
+        final int width = gm.getWidth();
+        final int height = gm.getHeight();
+        final int depth = gm.getDepth();
         for (int z0 = 0; z0 < depth; z0 += MapChunk.SIZE_Z) {
             for (int y0 = 0; y0 < height; y0 += MapChunk.SIZE_Y) {
                 for (int x0 = 0; x0 < width; x0 += MapChunk.SIZE_X) {
-                    createChunk(terrain, gameMap, x0, y0, z0, width, height, depth, useMapping);
+                    createChunk(terrain, gm, x0, y0, z0, width, height, depth, useMapping);
                 }
             }
         }
-        gameMap.deactivateChunks();
+        var session = terrainKnowledge.createKnowledgeService();
+        var terrainBlockMaterialRules = terrainKnowledge.createTerrainUpdateRulesKnowledge(session);
+        updateTerrainBlocks(terrainBlockMaterialRules, gm);
+        gm.deactivateChunks();
         log.debug("startImport done chunks for {}", url);
     }
 
-    private void createChunk(int[][][] terrain, GameMap gameMap, int x0, int y0, int z0, int width, int height,
-            int depth, boolean useMapping) {
+    private void createChunk(int[][][] terrain, GameMap gm, int x0, int y0, int z0, int width, int height, int depth,
+            boolean useMapping) {
         final MapChunk chunk = new MapChunk(new GameBlockPos(x0, y0, z0));
         final int xEnd = Math.min(x0 + MapChunk.SIZE_X, width);
         final int yEnd = Math.min(y0 + MapChunk.SIZE_Y, height);
@@ -105,16 +110,49 @@ public class TerrainImageCreateMap {
         for (int z = z0; z < zEnd; z++) {
             for (int y = y0; y < yEnd; y++) {
                 for (int x = x0; x < xEnd; x++) {
-                    final int imageValue = terrain[z][y][x];
-                    final int material = useMapping ? terrainImageMapping.get(imageValue) : imageValue;
-                    final MapBlock block = new MapBlock(chunk.parent, new GameBlockPos(x, y, z));
+                    int material = terrain[z][y][x];
+                    if (useMapping) {
+                        material = mapTerrain(material);
+                    }
+                    final MapBlock block = new MapBlock(new GameBlockPos(x, y, z));
                     updateMaterialBlock(block, material);
                     chunk.setBlock(x - x0, y - y0, z - z0, block);
                 }
             }
         }
         chunk.deactivate();
-        gameMap.addChunk(chunk);
+        gm.addChunk(chunk);
+    }
+
+    private int mapTerrain(int material) {
+        Integer mapped = terrainImageMapping.get(material);
+        if (mapped == null) {
+            throw new NoSuchElementException("The image value " + material + " not found in terrain image mapping.");
+        } else {
+            material = mapped;
+        }
+        return material;
+    }
+
+    private void updateTerrainBlocks(Knowledge knowledge, GameMap gm) {
+        for (int z0 = 0; z0 < gm.getDepth(); z0 += MapChunk.SIZE_Z) {
+            for (int y0 = 0; y0 < gm.getHeight(); y0 += MapChunk.SIZE_Y) {
+                for (int x0 = 0; x0 < gm.getWidth(); x0 += MapChunk.SIZE_X) {
+                    var session = knowledge.newStatelessSession();
+                    int xEnd = Math.min(x0 + MapChunk.SIZE_X, gm.getWidth());
+                    int yEnd = Math.min(y0 + MapChunk.SIZE_Y, gm.getHeight());
+                    int zEnd = Math.min(z0 + MapChunk.SIZE_Z, gm.getDepth());
+                    for (int z = z0; z < zEnd; z++) {
+                        for (int y = y0; y < yEnd; y++) {
+                            for (int x = x0; x < xEnd; x++) {
+                                session.insert(new BlockFact(gm, x, y, z));
+                            }
+                        }
+                    }
+                    session.fire();
+                }
+            }
+        }
     }
 
     private void updateMaterialBlock(MapBlock block, int material) {
