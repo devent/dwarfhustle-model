@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.net.URL;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.concurrent.ForkJoinPool;
 
 import org.evrete.api.Knowledge;
 
@@ -136,24 +137,36 @@ public class TerrainImageCreateMap {
     }
 
     private void updateTerrainBlocks(Knowledge knowledge, GameMap gm) {
-        for (int z0 = 0; z0 < gm.getDepth(); z0 += MapChunk.SIZE_Z) {
-            for (int y0 = 0; y0 < gm.getHeight(); y0 += MapChunk.SIZE_Y) {
-                for (int x0 = 0; x0 < gm.getWidth(); x0 += MapChunk.SIZE_X) {
-                    var session = knowledge.newStatelessSession();
-                    int xEnd = Math.min(x0 + MapChunk.SIZE_X, gm.getWidth());
-                    int yEnd = Math.min(y0 + MapChunk.SIZE_Y, gm.getHeight());
-                    int zEnd = Math.min(z0 + MapChunk.SIZE_Z, gm.getDepth());
-                    for (int z = z0; z < zEnd; z++) {
-                        for (int y = y0; y < yEnd; y++) {
-                            for (int x = x0; x < xEnd; x++) {
-                                session.insert(new BlockFact(gm, x, y, z));
-                            }
-                        }
-                    }
-                    session.fire();
+        var pool = new ForkJoinPool(4);
+        try {
+            pool.submit(
+                    () -> gm.getChunks().parallelStream().forEach(chunk -> updateTerrainBlocks(knowledge, gm, chunk)))
+                    .get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Interrupted while updating terrain chunks", e);
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw new RuntimeException("Failed to update terrain chunks", e.getCause());
+        } finally {
+            pool.shutdown();
+            pool.close();
+        }
+    }
+
+    private void updateTerrainBlocks(Knowledge knowledge, GameMap gm, MapChunk chunk) {
+        var session = knowledge.newStatelessSession();
+        var pos = chunk.getPos();
+        int xEnd = Math.min(pos.x + MapChunk.SIZE_X, gm.getWidth());
+        int yEnd = Math.min(pos.y + MapChunk.SIZE_Y, gm.getHeight());
+        int zEnd = Math.min(pos.z + MapChunk.SIZE_Z, gm.getDepth());
+        for (int z = pos.z; z < zEnd; z++) {
+            for (int y = pos.y; y < yEnd; y++) {
+                for (int x = pos.x; x < xEnd; x++) {
+                    session.insert(new BlockFact(gm, x, y, z));
                 }
             }
         }
+        session.fire();
     }
 
     private void updateMaterialBlock(MapBlock block, int material) {

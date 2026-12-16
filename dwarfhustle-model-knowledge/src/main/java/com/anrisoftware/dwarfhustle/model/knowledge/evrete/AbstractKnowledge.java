@@ -36,8 +36,8 @@ import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 
- * 
+ *
+ *
  * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
  */
 @Slf4j
@@ -72,7 +72,7 @@ public class AbstractKnowledge {
 
     protected Configuration createKnowledgeConf() {
         var conf = new Configuration();
-        conf.setProperty("evrete.core.parallelism", "1");
+        conf.setProperty("evrete.core.parallelism", "4");
         conf.addImport(NeighboringDir.class);
         for (var d : NeighboringDir.values()) {
             conf.addImport(String.format("static %s.%s", NeighboringDir.class.getName(), d.name()));
