@@ -96,7 +96,7 @@ public class TerrainImageCreateMap {
         }
         var session = terrainKnowledge.createKnowledgeService();
         var terrainBlockMaterialRules = terrainKnowledge.createTerrainUpdateRulesKnowledge(session);
-        gm.prepareLineOfSightCache();
+        gm.prepareCaches();
         updateTerrainBlocks(terrainBlockMaterialRules, gm);
         gm.deactivateChunks();
         log.debug("startImport done chunks for {}", url);

@@ -425,7 +425,7 @@ public class GameMap extends GameObject implements StoredObject {
     /**
      * Initializes the per-column cache used by line-of-sight queries.
      */
-    public synchronized void prepareLineOfSightCache() {
+    public synchronized void prepareCaches() {
         blockPropertiesCache.clear();
         invalidateLineOfSightCache();
         ensureLineOfSightCache();

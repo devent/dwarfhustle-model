@@ -57,7 +57,7 @@ class GameMapTest {
         }
         chunk.setBlock(2, 3, 5, new MapBlock(new GameBlockPos(2, 3, 5)))
 
-        gameMap.prepareLineOfSightCache()
+        gameMap.prepareCaches()
         assert gameMap.getBlockPropertiesCacheSize() == 0
         assert gameMap.isLineOfSightUp(2, 3, 5)
         assert !gameMap.isLineOfSightUp(2, 3, 6)
