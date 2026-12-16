@@ -444,7 +444,7 @@ public class GameMap extends GameObject implements StoredObject {
             return true;
         }
         for (int zz = scannedThrough; zz < z; zz++) {
-            final int properties = getMapBlock(x, y, zz).getP().bits;
+            final int properties = getMapBlockProperties(x, y, zz);
             if ((properties & (EMPTY.flag | LIQUID.flag)) == 0) {
                 lineOfSightBlockerByColumn[column] = zz;
                 lineOfSightScannedThroughByColumn[column] = zz + 1;

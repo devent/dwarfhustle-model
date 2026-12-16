@@ -58,10 +58,10 @@ class GameMapTest {
         chunk.setBlock(2, 3, 5, new MapBlock(new GameBlockPos(2, 3, 5)))
 
         gameMap.prepareLineOfSightCache()
-        assert gameMap.getMapBlockProperties(2, 3, 5) == 0
-        assert gameMap.getBlockPropertiesCacheSize() == 1
+        assert gameMap.getBlockPropertiesCacheSize() == 0
         assert gameMap.isLineOfSightUp(2, 3, 5)
         assert !gameMap.isLineOfSightUp(2, 3, 6)
+        assert gameMap.getBlockPropertiesCacheSize() == 1
 
         def transparentBlock = new MapBlock(new GameBlockPos(2, 3, 5))
         transparentBlock.setProperties(MapBlockFlags.LIQUID.flag)
