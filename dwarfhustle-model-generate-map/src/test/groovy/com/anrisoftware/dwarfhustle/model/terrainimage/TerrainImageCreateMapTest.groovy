@@ -131,9 +131,7 @@ class TerrainImageCreateMapTest {
                                 injector, ofSeconds(1), supplyAsync({
                                     cache
                                 }),
-                                supplyAsync({
-                                    {
-                                        type, key ->
+                                supplyAsync({ { type, key ->
                                     } as ObjectsGetter
                                 })).
                         whenComplete({ knowledge, pex ->
@@ -194,11 +192,11 @@ class TerrainImageCreateMapTest {
                         assert blocksExpected[i][0] == b.pos.x
                         assert blocksExpected[i][1] == b.pos.y
                         assert blocksExpected[i][2] == b.pos.z
-                        assert blocksExpected[i][4] == b.material
-                        assert blocksExpected[i][5] == b.object
-                        assert blocksExpected[i][6] == b.temp
-                        assert blocksExpected[i][7] == b.lux
-                        assert blocksExpected[i][8] == b.p.bits
+                        assert blocksExpected[i][3] == b.material
+                        assert blocksExpected[i][4] == b.object
+                        assert blocksExpected[i][5] == b.temp
+                        assert blocksExpected[i][6] == b.lux
+                        assert blocksExpected[i][7] == b.p.bits
                         i++
                     }
                 }

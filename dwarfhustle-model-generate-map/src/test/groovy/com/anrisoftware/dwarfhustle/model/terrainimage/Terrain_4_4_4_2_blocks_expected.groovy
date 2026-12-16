@@ -83,3 +83,4 @@ package com.anrisoftware.dwarfhustle.model.terrainimage
 [2,3,3,806,985,0,0,0b100000011],
 [3,3,3,811,985,0,0,0b10010000011],
 ]
+

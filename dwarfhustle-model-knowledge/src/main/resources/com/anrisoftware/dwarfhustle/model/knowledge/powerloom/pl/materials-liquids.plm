@@ -28,13 +28,13 @@
 (assert (= (DWARFHUSTLE-MATERIALS/thermal-conductivity-of-material Water) 0.6065))
 (assert (DWARFHUSTLE-MATERIALS/material-color Water "blue"))
 
-(assert (Liquid Sea-Water)) :documentation "Seawater with salt concentration of 3.5%."
-(assert (= (melting-point-material Sea-Water) 0.00))
-(assert (= (boiling-point-material Sea-Water) 99.98))
-(assert (= (density-of-material Sea-Water) 2.25 ))
-(assert (= (specific-heat-capacity-of-material Sea-Water) 0.999))
-(assert (= (thermal-conductivity-of-material Sea-Water) 0.6065))
-(assert (material-color Sea-Water "blue"))
+(assert (Liquid Salt-Water)) :documentation "Salt water with a salt concentration of 3.5%."
+(assert (= (melting-point-material Salt-Water) 0.00))
+(assert (= (boiling-point-material Salt-Water) 99.98))
+(assert (= (density-of-material Salt-Water) 2.25 ))
+(assert (= (specific-heat-capacity-of-material Salt-Water) 0.999))
+(assert (= (thermal-conductivity-of-material Salt-Water) 0.6065))
+(assert (material-color Salt-Water "blue"))
 
 (assert (Liquid Brine)) :documentation "Water with salt concentration of 26%."
 (assert (= (melting-point-material Brine) 0.00))

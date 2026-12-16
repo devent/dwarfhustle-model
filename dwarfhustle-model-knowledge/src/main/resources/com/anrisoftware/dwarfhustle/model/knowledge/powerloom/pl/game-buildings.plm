@@ -32,11 +32,11 @@
 (assert (= (object-build-input-units-or building-salt-works DWARFHUSTLE-OBJECTS-MISC/Rock-Block) 1))
 (assert (= (object-build-input-units-or building-salt-works DWARFHUSTLE-OBJECTS-MISC/Metal-Bar) 1))
 ;;
-(assert (work-parent-job job-saltmaking-seawater))
-(assert (work-building job-saltmaking-seawater building-salt-works))
-(assert (= (work-input-container-units job-saltmaking-seawater DWARFHUSTLE-OBJECTS-MISC/Bucket DWARFHUSTLE-MATERIALS-LIQUIDS/Sea-Water) 1))
-(assert (= (work-output-container-units job-saltmaking-seawater DWARFHUSTLE-OBJECTS-MISC/Sack DWARFHUSTLE-MATERIALS-OTHER/Salt-Lump) 3))
-(assert (= (work-duration job-saltmaking-seawater) 6))
+(assert (work-parent-job job-saltmaking-saltwater))
+(assert (work-building job-saltmaking-saltwater building-salt-works))
+(assert (= (work-input-container-units job-saltmaking-saltwater DWARFHUSTLE-OBJECTS-MISC/Bucket DWARFHUSTLE-MATERIALS-LIQUIDS/Salt-Water) 1))
+(assert (= (work-output-container-units job-saltmaking-saltwater DWARFHUSTLE-OBJECTS-MISC/Sack DWARFHUSTLE-MATERIALS-OTHER/Salt-Lump) 3))
+(assert (= (work-duration job-saltmaking-saltwater) 6))
 ;;
 (assert (work-parent-job job-saltmaking-brine))
 (assert (work-building job-saltmaking-brine building-salt-works))
