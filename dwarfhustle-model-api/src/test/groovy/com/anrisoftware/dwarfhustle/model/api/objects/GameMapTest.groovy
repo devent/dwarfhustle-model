@@ -29,14 +29,16 @@ class GameMapTest {
 
     @Test
     void block_properties_cache_is_bounded_to_64_chunks() {
-        def gameMap = new GameMap(1L, 16 * 65, 16, 16)
-        (0..<65).each { cx ->
-            def origin = cx * 16
-            gameMap.addChunk(new MapChunk(new GameBlockPos(origin, 0, 0)))
+        def gameMap = new GameMap(1L, 512, 512, 512)
+        def chunkOrigins = (0..<65).collect { index ->
+            new GameBlockPos((index % 32) * 16, index.intdiv(32) * 16, 0)
+        }
+        chunkOrigins.each { origin ->
+            gameMap.addChunk(new MapChunk(origin))
         }
 
-        (0..<65).each { cx ->
-            gameMap.getMapBlockProperties(cx * 16, 0, 0)
+        chunkOrigins.each { origin ->
+            gameMap.getMapBlockProperties(origin.x, origin.y, origin.z)
         }
 
         assert gameMap.getBlockPropertiesCacheSize() == 64
