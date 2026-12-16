@@ -137,7 +137,7 @@ public class BlockFact {
     }
 
     public int getProp(int x, int y, int z) {
-        return gm.getMapBlock(x, y, z).getP().bits;
+        return gm.getMapBlockProperties(x, y, z);
     }
 
     public int getProp() {

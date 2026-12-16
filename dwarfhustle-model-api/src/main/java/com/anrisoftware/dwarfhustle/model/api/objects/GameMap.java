@@ -35,6 +35,8 @@ import java.io.ObjectOutput;
 import java.io.Serializable;
 import java.time.ZoneOffset;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -72,6 +74,8 @@ import lombok.val;
 @Data
 @AutoService(StoredObject.class)
 public class GameMap extends GameObject implements StoredObject {
+
+    private static final int BLOCK_PROPERTIES_CACHE_CHUNKS = 64;
 
     public static Optional<GameObject> getGameMap(ObjectsGetter og, long id) {
         return og.get(OBJECT_TYPE, id);
@@ -137,6 +141,13 @@ public class GameMap extends GameObject implements StoredObject {
     @ToString.Exclude
     private final MutableIntObjectMap<MapChunk> chunks;
 
+    /** Cached block properties for lazily loaded chunks. */
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private final Map<Integer, int[]> blockPropertiesCache;
+
     /** The only chunk currently held decompressed by GameMap block access. */
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
@@ -172,6 +183,17 @@ public class GameMap extends GameObject implements StoredObject {
     @Setter(AccessLevel.NONE)
     private transient int lineOfSightCacheDepth;
 
+    private static Map<Integer, int[]> createBlockPropertiesCache() {
+        return java.util.Collections.synchronizedMap(new LinkedHashMap<Integer, int[]>(128, 0.75f, true) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<Integer, int[]> eldest) {
+                return size() > BLOCK_PROPERTIES_CACHE_CHUNKS;
+            }
+        });
+    }
+
     public GameMap() {
         final MutableIntObjectMap<AtomicInteger> filledBlocks = IntObjectMaps.mutable.withInitialCapacity(100);
         this.filledBlocks = filledBlocks.asSynchronized();
@@ -182,6 +204,7 @@ public class GameMap extends GameObject implements StoredObject {
         this.typesObjects = typesObjects.asSynchronized();
         final MutableIntObjectMap<MapChunk> chunks = IntObjectMaps.mutable.withInitialCapacity(100);
         this.chunks = chunks.asSynchronized();
+        this.blockPropertiesCache = createBlockPropertiesCache();
     }
 
     public GameMap(long id, int width, int height, int depth) {
@@ -198,6 +221,7 @@ public class GameMap extends GameObject implements StoredObject {
         this.typesObjects = typesObjects.asSynchronized();
         final MutableIntObjectMap<MapChunk> chunks = IntObjectMaps.mutable.withInitialCapacity(100);
         this.chunks = chunks.asSynchronized();
+        this.blockPropertiesCache = createBlockPropertiesCache();
     }
 
     public GameMap(byte[] idbuf, int width, int height, int depth) {
@@ -273,6 +297,7 @@ public class GameMap extends GameObject implements StoredObject {
             throw new IllegalArgumentException("Chunk origin must align to the chunk grid: " + chunk.pos);
         }
         chunks.put(chunkKey(x, y, z), chunk);
+        blockPropertiesCache.remove(chunkKey(x, y, z));
         invalidateLineOfSightCache();
     }
 
@@ -281,6 +306,7 @@ public class GameMap extends GameObject implements StoredObject {
             return;
         }
         chunks.remove(chunkKey(chunk.pos.x, chunk.pos.y, chunk.pos.z));
+        blockPropertiesCache.remove(chunkKey(chunk.pos.x, chunk.pos.y, chunk.pos.z));
         invalidateLineOfSightCache();
         if (activeChunk == chunk) {
             chunk.deactivate();
@@ -345,12 +371,62 @@ public class GameMap extends GameObject implements StoredObject {
             invalidateLineOfSightCache();
         }
         chunk.setBlock(localX, localY, localZ, block);
+        final int[] properties = blockPropertiesCache.get(chunkKey(x, y, z));
+        if (properties != null) {
+            properties[MapChunk.index(localX, localY, localZ)] = block.getP().bits;
+        }
+    }
+
+    /** Returns packed properties without exposing or decompressing map blocks. */
+    public synchronized int getMapBlockProperties(int x, int y, int z) {
+        checkBounds(x, y, z);
+        final int key = chunkKey(x, y, z);
+        int[] properties = blockPropertiesCache.get(key);
+        final MapChunk cachedChunk = chunks.get(key);
+        if (properties != null && cachedChunk != null) {
+            return properties[MapChunk.index(x - cachedChunk.pos.x, y - cachedChunk.pos.y,
+                    z - cachedChunk.pos.z)];
+        }
+        final MapChunk chunk = activateChunk(x, y, z);
+        if (properties == null) {
+            properties = new int[MapChunk.BLOCK_COUNT];
+            final int originX = chunk.pos.x;
+            final int originY = chunk.pos.y;
+            final int originZ = chunk.pos.z;
+            for (int localZ = 0; localZ < MapChunk.SIZE_Z; localZ++) {
+                final int worldZ = originZ + localZ;
+                if (worldZ >= depth) {
+                    break;
+                }
+                for (int localY = 0; localY < MapChunk.SIZE_Y; localY++) {
+                    final int worldY = originY + localY;
+                    if (worldY >= height) {
+                        break;
+                    }
+                    for (int localX = 0; localX < MapChunk.SIZE_X; localX++) {
+                        final int worldX = originX + localX;
+                        if (worldX >= width) {
+                            break;
+                        }
+                        properties[MapChunk.index(localX, localY, localZ)] =
+                                chunk.getBlockProperties(localX, localY, localZ);
+                    }
+                }
+            }
+            blockPropertiesCache.put(key, properties);
+        }
+        return properties[MapChunk.index(x - chunk.pos.x, y - chunk.pos.y, z - chunk.pos.z)];
+    }
+
+    public synchronized int getBlockPropertiesCacheSize() {
+        return blockPropertiesCache.size();
     }
 
     /**
      * Initializes the per-column cache used by line-of-sight queries.
      */
     public synchronized void prepareLineOfSightCache() {
+        blockPropertiesCache.clear();
         invalidateLineOfSightCache();
         ensureLineOfSightCache();
     }
@@ -531,6 +607,7 @@ public class GameMap extends GameObject implements StoredObject {
 
         chunks.clear();
         activeChunk = null;
+        blockPropertiesCache.clear();
         invalidateLineOfSightCache();
         final int marker = in.readInt();
         if (marker != CHUNKS_STREAM_MAGIC) {

@@ -28,6 +28,21 @@ import org.junit.jupiter.api.io.TempDir
 class GameMapTest {
 
     @Test
+    void block_properties_cache_is_bounded_to_64_chunks() {
+        def gameMap = new GameMap(1L, 16 * 65, 16, 16)
+        (0..<65).each { cx ->
+            def origin = cx * 16
+            gameMap.addChunk(new MapChunk(new GameBlockPos(origin, 0, 0)))
+        }
+
+        (0..<65).each { cx ->
+            gameMap.getMapBlockProperties(cx * 16, 0, 0)
+        }
+
+        assert gameMap.getBlockPropertiesCacheSize() == 64
+    }
+
+    @Test
     void line_of_sight_cache_updates_when_transparency_changes_512() {
         def gameMap = new GameMap(1L, 512, 512, 512)
         def chunk = new MapChunk(new GameBlockPos(0, 0, 0))
@@ -41,6 +56,8 @@ class GameMapTest {
         chunk.setBlock(2, 3, 5, new MapBlock(new GameBlockPos(2, 3, 5)))
 
         gameMap.prepareLineOfSightCache()
+        assert gameMap.getMapBlockProperties(2, 3, 5) == 0
+        assert gameMap.getBlockPropertiesCacheSize() == 1
         assert gameMap.isLineOfSightUp(2, 3, 5)
         assert !gameMap.isLineOfSightUp(2, 3, 6)
 
