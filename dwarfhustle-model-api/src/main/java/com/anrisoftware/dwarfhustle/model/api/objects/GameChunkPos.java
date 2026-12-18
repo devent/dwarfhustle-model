@@ -26,7 +26,6 @@ import org.apache.commons.lang3.StringUtils;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-import lombok.ToString;
 
 /**
  * Start position and end position and a {@link MapChunk}.
@@ -40,7 +39,6 @@ import lombok.ToString;
  * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
  */
 @NoArgsConstructor
-@ToString(callSuper = true)
 @EqualsAndHashCode(callSuper = true)
 @Data
 public class GameChunkPos extends GameBlockPos {
@@ -104,6 +102,11 @@ public class GameChunkPos extends GameBlockPos {
     public GameChunkPos(GameBlockPos pos, GameBlockPos endPos) {
         super(pos.getX(), pos.getY(), pos.getZ());
         this.ep = endPos;
+    }
+
+    @Override
+    public String toString() {
+        return toSaveString();
     }
 
     /**

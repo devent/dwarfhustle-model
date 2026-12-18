@@ -29,14 +29,14 @@ import java.io.ObjectStreamException;
  * {@link java.io.Externalizable}. Prefer the canonical {@link #INSTANCE} for
  * normal use.
  */
-public final class PlaceHolderGameObject extends GameObject {
+public class PlaceHolderGameObject extends GameObject {
 
     private static final long serialVersionUID = 1L;
 
     /**
      * Reserved object type for the placeholder sentinel.
      */
-    public static final int OBJECT_TYPE = "__dwarfhustle_placeholder__".hashCode();
+    public static final int OBJECT_TYPE = "dwarfhustle_PlaceHolderGameObject".hashCode();
 
     /**
      * The canonical placeholder instance.

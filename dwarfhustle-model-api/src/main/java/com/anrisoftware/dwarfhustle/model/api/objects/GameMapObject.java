@@ -17,10 +17,12 @@
  */
 package com.anrisoftware.dwarfhustle.model.api.objects;
 
+import static com.anrisoftware.dwarfhustle.model.api.objects.GameBlockPos.calcIndex;
+
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
-import java.io.Serializable;
+import java.util.Optional;
 
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -30,11 +32,16 @@ import lombok.ToString;
 /**
  * Game object on the game map.
  * <p>
- * Size 28 bytes
+ * Size 56 bytes
  * <ul>
  * <li>8(super)
  * <li>8(map)
- * <li>12(pos)
+ * <li>12(pos x/y/z)
+ * <li>4(oid)
+ * <li>4(p)
+ * <li>12(size x/y/z)
+ * <li>4(temp)
+ * <li>4(lux)
  * </ul>
  *
  * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
@@ -45,10 +52,13 @@ import lombok.ToString;
 @Data
 public abstract class GameMapObject extends GameObject implements StoredObject, GameMapObjectProperties {
 
-    /**
-     * Record ID set after the object was once stored in the backend.
-     */
-    private Serializable rid;
+    public static Optional<GameMapObject> getGameMapObject(ObjectsGetter og, int type, long id) {
+        return og.get(type, id);
+    }
+
+    public static void setGameMapObject(ObjectsSetter os, GameMapObject gm) {
+        os.set(gm.getObjectType(), gm);
+    }
 
     /**
      * ID of the {@link GameMap}.
@@ -59,11 +69,6 @@ public abstract class GameMapObject extends GameObject implements StoredObject, 
      * Sets the X, Y and Z position of a {@link GameMapObject} on the game map.
      */
     private GameBlockPos pos = new GameBlockPos();
-
-    /**
-     * Knowledge ID.
-     */
-    private int kid;
 
     /**
      * Knowledge object ID.
@@ -129,14 +134,18 @@ public abstract class GameMapObject extends GameObject implements StoredObject, 
         this.pos.set(pos);
     }
 
+    public int getIndex(GameMap gm) {
+        return calcIndex(gm, pos);
+    }
+
     @Override
     public void writeStream(DataOutput out) throws IOException {
         super.writeStream(out);
         out.writeLong(map);
         getPos().writeStream(out);
-        out.writeInt(kid);
         out.writeInt(oid);
         p.writeStream(out);
+        getSize().writeStream(out);
         out.writeInt(temp);
         out.writeInt(lux);
     }
@@ -146,11 +155,10 @@ public abstract class GameMapObject extends GameObject implements StoredObject, 
         super.readStream(in);
         this.map = in.readLong();
         this.pos.readStream(in);
-        this.kid = in.readInt();
         this.oid = in.readInt();
         this.p.readStream(in);
+        this.size.readStream(in);
         this.temp = in.readInt();
         this.lux = in.readInt();
     }
-
 }

@@ -152,6 +152,11 @@ public class GameBlockPos implements Externalizable, StreamStorage, Cloneable {
         return z - pos.z;
     }
 
+    @Override
+    public String toString() {
+        return toSaveString();
+    }
+
     /**
      * Returns string that can be used to store the block position: {@code X/Y/Z}
      */

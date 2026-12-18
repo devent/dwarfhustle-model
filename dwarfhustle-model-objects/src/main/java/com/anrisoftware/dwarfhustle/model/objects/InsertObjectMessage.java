@@ -43,7 +43,6 @@ public class InsertObjectMessage<T extends ObjectResponseMessage> extends Messag
 
     /**
      *
-     *
      * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
      */
     @RequiredArgsConstructor
@@ -54,20 +53,33 @@ public class InsertObjectMessage<T extends ObjectResponseMessage> extends Messag
     }
 
     /**
-     * Asks with an {@link InsertObjectMessage}.
+     *
+     * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
      */
-    public static CompletionStage<? extends ObjectResponseMessage> askInsertObject(ActorSystem<Message> a, long gm,
-            int cid, KnowledgeObject ko, GameBlockPos pos, Duration timeout) {
-        return askInsertObject(a, gm, cid, ko, pos, timeout, NOP_CONSUMER);
+    @RequiredArgsConstructor
+    @ToString(callSuper = true)
+    public static class InsertObjectErrorMessage extends ObjectResponseMessage {
+
+        public final InsertObjectMessage<?> m;
+
+        public final Throwable ex;
     }
 
     /**
      * Asks with an {@link InsertObjectMessage}.
      */
     public static CompletionStage<? extends ObjectResponseMessage> askInsertObject(ActorSystem<Message> a, long gm,
-            int cid, KnowledgeObject ko, GameBlockPos pos, Duration timeout, Consumer<GameMapObject> consumer) {
-        return AskPattern.ask(a, replyTo -> new InsertObjectMessage<>(replyTo, gm, cid, ko, pos, consumer, NOP),
-                timeout, a.scheduler());
+            KnowledgeObject ko, GameBlockPos pos, Duration timeout) {
+        return askInsertObject(a, gm, ko, pos, timeout, NOP_CONSUMER);
+    }
+
+    /**
+     * Asks with an {@link InsertObjectMessage}.
+     */
+    public static CompletionStage<? extends ObjectResponseMessage> askInsertObject(ActorSystem<Message> a, long gm,
+            KnowledgeObject ko, GameBlockPos pos, Duration timeout, Consumer<GameMapObject> consumer) {
+        return AskPattern.ask(a, replyTo -> new InsertObjectMessage<>(replyTo, gm, ko, pos, consumer, NOP), timeout,
+                a.scheduler());
     }
 
     private static final Consumer<GameMapObject> NOP_CONSUMER = go -> {
@@ -84,8 +96,6 @@ public class InsertObjectMessage<T extends ObjectResponseMessage> extends Messag
 
     public final long gm;
 
-    public final int cid;
-
     public final KnowledgeObject ko;
 
     public final GameBlockPos pos;
@@ -94,28 +104,27 @@ public class InsertObjectMessage<T extends ObjectResponseMessage> extends Messag
 
     public final Runnable onInserted;
 
-    public InsertObjectMessage(ActorRef<T> replyTo, long gm, int cid, KnowledgeObject ko, GameBlockPos pos,
+    public InsertObjectMessage(ActorRef<T> replyTo, long gm, KnowledgeObject ko, GameBlockPos pos,
             Consumer<GameMapObject> setup, Runnable onInserted) {
         this.replyTo = replyTo;
         this.gm = gm;
-        this.cid = cid;
         this.ko = ko;
         this.pos = pos;
         this.setup = setup;
         this.onInserted = onInserted;
     }
 
-    public InsertObjectMessage(ActorRef<T> replyTo, long gm, int cid, KnowledgeObject ko, GameBlockPos pos,
+    public InsertObjectMessage(ActorRef<T> replyTo, long gm, KnowledgeObject ko, GameBlockPos pos,
             Runnable onInserted) {
-        this(replyTo, gm, cid, ko, pos, NOP_CONSUMER, onInserted);
+        this(replyTo, gm, ko, pos, NOP_CONSUMER, onInserted);
     }
 
-    public InsertObjectMessage(ActorRef<T> replyTo, long gm, int cid, KnowledgeObject ko, GameBlockPos pos,
+    public InsertObjectMessage(ActorRef<T> replyTo, long gm, KnowledgeObject ko, GameBlockPos pos,
             Consumer<GameMapObject> consumer) {
-        this(replyTo, gm, cid, ko, pos, consumer, NOP);
+        this(replyTo, gm, ko, pos, consumer, NOP);
     }
 
-    public InsertObjectMessage(ActorRef<T> replyTo, long gm, int cid, KnowledgeObject ko, GameBlockPos pos) {
-        this(replyTo, gm, cid, ko, pos, NOP_CONSUMER, NOP);
+    public InsertObjectMessage(ActorRef<T> replyTo, long gm, KnowledgeObject ko, GameBlockPos pos) {
+        this(replyTo, gm, ko, pos, NOP_CONSUMER, NOP);
     }
 }

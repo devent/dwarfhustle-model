@@ -46,6 +46,19 @@ public class DeleteBulkObjectsMessage<T extends ObjectResponseMessage> extends M
     public static class DeleteBulkObjectsSuccessMessage extends ObjectResponseMessage {
     }
 
+    /**
+     *
+     * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
+     */
+    @RequiredArgsConstructor
+    @ToString(callSuper = true)
+    public static class DeleteBulkObjectsErrorMessage extends ObjectResponseMessage {
+
+        public final DeleteBulkObjectsMessage<?> m;
+
+        public final Throwable ex;
+    }
+
     private final static Runnable NOP = () -> {
     };
 

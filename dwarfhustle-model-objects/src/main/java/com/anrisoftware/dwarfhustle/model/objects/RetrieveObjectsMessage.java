@@ -54,6 +54,19 @@ public class RetrieveObjectsMessage<T extends ObjectResponseMessage> extends Mes
     }
 
     /**
+     *
+     * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
+     */
+    @RequiredArgsConstructor
+    @ToString(callSuper = true)
+    public static class RetrieveObjectsErrorMessage extends ObjectResponseMessage {
+
+        public final RetrieveObjectsMessage<?> m;
+
+        public final Throwable ex;
+    }
+
+    /**
      * Asks with an {@link RetrieveObjectsMessage}.
      */
     public static CompletionStage<? extends ObjectResponseMessage> askRetrieveObjects(ActorSystem<Message> a, long gm,

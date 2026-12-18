@@ -18,11 +18,7 @@
 package com.anrisoftware.dwarfhustle.model.api.objects;
 
 import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.readStreamIntCollection;
-import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.readStreamIntLongMultimap;
-import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.readStreamIntObjectMapReader;
 import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.writeStreamIntCollection;
-import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.writeStreamIntLongMultimap;
-import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.writeStreamIntObjectMap;
 import static com.anrisoftware.dwarfhustle.model.api.objects.GameBlockPos.calcIndex;
 import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags.EMPTY;
 import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags.LIQUID;
@@ -30,28 +26,17 @@ import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags.LIQUI
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
-import java.io.ObjectInput;
-import java.io.ObjectOutput;
-import java.io.Serializable;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Semaphore;
-import java.util.concurrent.atomic.AtomicInteger;
 
-import org.eclipse.collections.api.collection.MutableCollection;
 import org.eclipse.collections.api.factory.primitive.IntLists;
 import org.eclipse.collections.api.factory.primitive.IntObjectMaps;
-import org.eclipse.collections.api.factory.primitive.IntSets;
 import org.eclipse.collections.api.list.primitive.MutableIntList;
-import org.eclipse.collections.api.map.primitive.IntObjectMap;
 import org.eclipse.collections.api.map.primitive.MutableIntObjectMap;
-import org.eclipse.collections.api.multimap.MutableMultimap;
-import org.eclipse.collections.api.set.primitive.IntSet;
-import org.eclipse.collections.api.set.primitive.MutableIntSet;
-import org.eclipse.collections.impl.factory.Multimaps;
 
 import com.google.auto.service.AutoService;
 
@@ -60,9 +45,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
-import lombok.SneakyThrows;
 import lombok.ToString;
-import lombok.val;
 
 /**
  * Information about the game.
@@ -77,7 +60,7 @@ public class GameMap extends GameObject implements StoredObject {
 
     private static final int BLOCK_PROPERTIES_CACHE_CHUNKS = 64;
 
-    public static Optional<GameObject> getGameMap(ObjectsGetter og, long id) {
+    public static Optional<GameMap> getGameMap(ObjectsGetter og, long id) {
         return og.get(OBJECT_TYPE, id);
     }
 
@@ -88,10 +71,6 @@ public class GameMap extends GameObject implements StoredObject {
     public static final int OBJECT_TYPE = GameMap.class.getSimpleName().hashCode();
 
     private static final int CHUNKS_STREAM_MAGIC = 0x4d43484b; // MCHK
-
-    @EqualsAndHashCode.Exclude
-    @ToString.Exclude
-    private Serializable rid;
 
     private long name;
     private int width;
@@ -105,11 +84,6 @@ public class GameMap extends GameObject implements StoredObject {
     private GameBlockPos cursor = new GameBlockPos(0, 0, 0);
     private float[] sunPos = new float[3];
     private int climateZone;
-
-    /** Contains block indices that have map objects, with their object counts. */
-    @EqualsAndHashCode.Exclude
-    @ToString.Exclude
-    private IntObjectMap<AtomicInteger> filledBlocks;
 
     /** Selected block indices. */
     @EqualsAndHashCode.Exclude
@@ -131,10 +105,6 @@ public class GameMap extends GameObject implements StoredObject {
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private int selectedObjectType = 0;
-
-    @EqualsAndHashCode.Exclude
-    @ToString.Exclude
-    private MutableMultimap<Integer, Long> typesObjects;
 
     /** Chunks addressed by their integer index in the chunk grid. */
     @EqualsAndHashCode.Exclude
@@ -195,13 +165,9 @@ public class GameMap extends GameObject implements StoredObject {
     }
 
     public GameMap() {
-        final MutableIntObjectMap<AtomicInteger> filledBlocks = IntObjectMaps.mutable.withInitialCapacity(100);
-        this.filledBlocks = filledBlocks.asSynchronized();
         final MutableIntList selectedBlocks = IntLists.mutable.empty();
         this.selectedBlocks = selectedBlocks.asSynchronized();
         this.objectsLock = new Semaphore(1);
-        final MutableMultimap<Integer, Long> typesObjects = Multimaps.mutable.set.empty();
-        this.typesObjects = typesObjects.asSynchronized();
         final MutableIntObjectMap<MapChunk> chunks = IntObjectMaps.mutable.withInitialCapacity(100);
         this.chunks = chunks.asSynchronized();
         this.blockPropertiesCache = createBlockPropertiesCache();
@@ -212,13 +178,9 @@ public class GameMap extends GameObject implements StoredObject {
         this.width = width;
         this.height = height;
         this.depth = depth;
-        final MutableIntObjectMap<AtomicInteger> filledBlocks = IntObjectMaps.mutable.withInitialCapacity(100);
-        this.filledBlocks = filledBlocks.asSynchronized();
         final MutableIntList selectedBlocks = IntLists.mutable.empty();
         this.selectedBlocks = selectedBlocks.asSynchronized();
         this.objectsLock = new Semaphore(1);
-        final MutableMultimap<Integer, Long> typesObjects = Multimaps.mutable.set.empty();
-        this.typesObjects = typesObjects.asSynchronized();
         final MutableIntObjectMap<MapChunk> chunks = IntObjectMaps.mutable.withInitialCapacity(100);
         this.chunks = chunks.asSynchronized();
         this.blockPropertiesCache = createBlockPropertiesCache();
@@ -327,7 +289,9 @@ public class GameMap extends GameObject implements StoredObject {
         return cx + chunksWide * (cy + chunksHigh * cz);
     }
 
-    /** Activates a chunk and transparently compresses the previously active chunk. */
+    /**
+     * Activates a chunk and transparently compresses the previously active chunk.
+     */
     public synchronized MapChunk activateChunk(int x, int y, int z) {
         checkBounds(x, y, z);
         final MapChunk chunk = chunks.get(chunkKey(x, y, z));
@@ -384,8 +348,7 @@ public class GameMap extends GameObject implements StoredObject {
         int[] properties = blockPropertiesCache.get(key);
         final MapChunk cachedChunk = chunks.get(key);
         if (properties != null && cachedChunk != null) {
-            return properties[MapChunk.index(x - cachedChunk.pos.x, y - cachedChunk.pos.y,
-                    z - cachedChunk.pos.z)];
+            return properties[MapChunk.index(x - cachedChunk.pos.x, y - cachedChunk.pos.y, z - cachedChunk.pos.z)];
         }
         final MapChunk chunk = activateChunk(x, y, z);
         if (properties == null) {
@@ -408,8 +371,8 @@ public class GameMap extends GameObject implements StoredObject {
                         if (worldX >= width) {
                             break;
                         }
-                        properties[MapChunk.index(localX, localY, localZ)] =
-                                chunk.getBlockProperties(localX, localY, localZ);
+                        properties[MapChunk.index(localX, localY, localZ)] = chunk.getBlockProperties(localX, localY,
+                                localZ);
                     }
                 }
             }
@@ -496,42 +459,6 @@ public class GameMap extends GameObject implements StoredObject {
         }
     }
 
-    public void addFilledBlock(int cid, int index) {
-        final var filledBlocks = (MutableIntObjectMap<AtomicInteger>) this.filledBlocks;
-        filledBlocks.getIfAbsentPut(index, new AtomicInteger(0)).updateAndGet(it -> {
-            it++;
-            return it;
-        });
-    }
-
-    public void removeFilledBlock(int cid, int index) {
-        final var filledBlocks = (MutableIntObjectMap<AtomicInteger>) this.filledBlocks;
-        filledBlocks.getIfAbsentPut(index, new AtomicInteger(0)).updateAndGet(it -> {
-            it--;
-            if (it == 0) {
-                filledBlocks.remove(index);
-            }
-            return it;
-        });
-    }
-
-    /** Returns true if the given MapBlock has any game objects. */
-    public boolean isFilledBlock(MapBlock mb) {
-        final int index = GameBlockPos.calcIndex(this, mb.getPos());
-        final var count = this.filledBlocks.get(index);
-        return count != null && count.get() > 0;
-    }
-
-    @Override
-    public void writeExternal(ObjectOutput out) throws IOException {
-        writeStream(out);
-    }
-
-    @Override
-    public void readExternal(ObjectInput in) throws IOException, ClassNotFoundException {
-        readStream(in);
-    }
-
     @Override
     public void writeStream(DataOutput out) throws IOException {
         super.writeStream(out);
@@ -554,23 +481,16 @@ public class GameMap extends GameObject implements StoredObject {
         out.writeFloat(this.sunPos[1]);
         out.writeFloat(this.sunPos[2]);
         out.writeInt(this.climateZone);
-        writeStreamIntObjectMap(out, this.filledBlocks, this::writeAtomicInt);
         writeStreamIntCollection(out, selectedBlocks.size(), selectedBlocks);
         out.writeLong(this.cursorObject);
         out.writeInt(selectedObjectType);
         out.writeLong(selectedObjectId);
-        writeStreamIntLongMultimap(out, typesObjects);
         deactivateChunks();
         out.writeInt(CHUNKS_STREAM_MAGIC);
         out.writeInt(chunks.size());
         for (final MapChunk chunk : chunks.values()) {
             chunk.writeStream(out);
         }
-    }
-
-    @SneakyThrows
-    private void writeAtomicInt(DataOutput out, AtomicInteger i) {
-        out.writeInt(i.get());
     }
 
     @Override
@@ -595,20 +515,19 @@ public class GameMap extends GameObject implements StoredObject {
         this.sunPos[1] = in.readFloat();
         this.sunPos[2] = in.readFloat();
         this.climateZone = in.readInt();
-        final var filledBlocks = readStreamIntObjectMapReader(in, this::readAtomicInt);
-        this.filledBlocks = filledBlocks.asSynchronized();
         final MutableIntList selectedBlocks = (MutableIntList) readStreamIntCollection(in);
         this.selectedBlocks = selectedBlocks.asSynchronized();
         this.cursorObject = in.readLong();
         this.selectedObjectType = in.readInt();
         this.selectedObjectId = in.readLong();
-        final var typesObjects = readStreamIntLongMultimap(in, () -> Multimaps.mutable.set.empty());
-        this.typesObjects = typesObjects.asSynchronized();
-
-        chunks.clear();
-        activeChunk = null;
+        readChunks(in);
         blockPropertiesCache.clear();
         invalidateLineOfSightCache();
+    }
+
+    private void readChunks(DataInput in) throws IOException {
+        chunks.clear();
+        activeChunk = null;
         final int marker = in.readInt();
         if (marker != CHUNKS_STREAM_MAGIC) {
             throw new IOException("Invalid GameMap chunk stream marker: " + Integer.toHexString(marker));
@@ -631,11 +550,6 @@ public class GameMap extends GameObject implements StoredObject {
         }
     }
 
-    @SneakyThrows
-    private AtomicInteger readAtomicInt(DataInput in) {
-        return new AtomicInteger(in.readInt());
-    }
-
     public void clearSelectedBlocks() {
         selectedBlocks.clear();
     }
@@ -652,21 +566,6 @@ public class GameMap extends GameObject implements StoredObject {
         return !selectedBlocks.isEmpty() && selectedBlocks.contains(calcIndex(this, x, y, z));
     }
 
-    public IntSet getFilledBlocksIndices() {
-        MutableIntSet set = IntSets.mutable.withInitialCapacity(filledBlocks.size());
-        for (val entry : filledBlocks.keyValuesView()) {
-            if (entry.getTwo().get() > 0) {
-                set.add(entry.getOne());
-            }
-        }
-        return set.asUnmodifiable();
-    }
-
-    public AutoCloseable acquireLockMapObjects() throws InterruptedException {
-        objectsLock.acquire();
-        return () -> objectsLock.release();
-    }
-
     public void setSelectedObject(int type, long id) {
         this.selectedObjectId = id;
         this.selectedObjectType = type;
@@ -675,17 +574,5 @@ public class GameMap extends GameObject implements StoredObject {
     public void clearSelectedObject() {
         this.selectedObjectId = 0;
         this.selectedObjectType = 0;
-    }
-
-    public void addTypeObject(int type, long id) {
-        typesObjects.put(type, id);
-    }
-
-    public void removeTypeObject(int type, long id) {
-        typesObjects.remove(type, id);
-    }
-
-    public MutableCollection<Long> getObjectForType(int type) {
-        return typesObjects.get(type);
     }
 }

@@ -33,6 +33,7 @@ import com.anrisoftware.dwarfhustle.model.actor.ActorSystemProvider
 import com.anrisoftware.dwarfhustle.model.actor.DwarfhustleModelActorsModule
 import com.anrisoftware.dwarfhustle.model.api.objects.DwarfhustleModelApiObjectsModule
 import com.anrisoftware.dwarfhustle.model.db.cache.DwarfhustleModelDbCacheModule
+import com.anrisoftware.dwarfhustle.model.db.rocksdb.DwarfhustleModelDbRocksdbModule
 import com.anrisoftware.dwarfhustle.model.db.strings.DwarfhustleModelDbStringsModule
 import com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DwarfhustleModelKnowledgePowerloomPlModule
 import com.anrisoftware.dwarfhustle.model.objects.DwarfhustleModelObjectsModule
@@ -57,6 +58,7 @@ class ImporterMapImage2DbAppTest {
                 new DwarfhustleModelDbCacheModule(),
                 new DwarfhustleModelObjectsModule(),
                 new DwarfhustleModelDbStringsModule(),
+                new DwarfhustleModelDbRocksdbModule()
         )
     }
 
@@ -81,7 +83,8 @@ class ImporterMapImage2DbAppTest {
         //args << of(TerrainImage.terrain_4_4_4_2, mapProperties)
         //args << of(TerrainImage.terrain_8_8_8_4, mapProperties)
         //args << of(TerrainImage.terrain_32_32_32_4, mapProperties)
-        args << of(TerrainImage.terrain_32_32_32_8, mapProperties)
+        //args << of(TerrainImage.terrain_32_32_32_8, mapProperties)
+        args << of(TerrainImage.terrain_128_128_128_8, mapProperties)
         //args << of(TerrainImage.terrain_512_512_128_16, mapProperties)
         //args << of(TerrainImage.terrain_512_512_128_32, mapProperties)
         //args << of(TerrainImage.terrain_512_512_128_64, mapProperties)
@@ -99,8 +102,8 @@ class ImporterMapImage2DbAppTest {
         def importer = injector.getInstance(ImporterMapImage2DbApp)
         def wmName = importer.createString(mapProperties.getProperty("world_name"))
         def gmName = importer.createString(mapProperties.getProperty("map_name"))
-        def wm = importer.createWorldMap(mapProperties, wmName.id)
-        def gm = importer.createGameMap(mapProperties, image.terrain, image.chunksCount, wm, gmName.id)
+        def wm = importer.createWorldMap(mapProperties, wmName)
+        def gm = importer.createGameMap(mapProperties, image.terrain, wm, gmName)
         def subtmp = new File(tmp, image.name())
         subtmp.mkdir()
         importer.init(injector, subtmp, wm, gm, [wmName, gmName]).get()

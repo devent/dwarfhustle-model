@@ -29,12 +29,15 @@ public interface StoredObject extends Serializable {
     /**
      * Record ID set after the object was once stored in the backend.
      */
-    void setRid(Serializable rid);
+    default void setRid(Serializable rid) {
+    }
 
     /**
      * Record ID set after the object was once stored in the backend.
      */
-    Serializable getRid();
+    default Serializable getRid() {
+        return null;
+    }
 
     void setId(long id);
 

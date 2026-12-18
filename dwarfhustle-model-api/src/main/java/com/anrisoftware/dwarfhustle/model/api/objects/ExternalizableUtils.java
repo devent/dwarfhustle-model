@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.io.ObjectInput;
 import java.io.ObjectOutput;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -517,6 +518,22 @@ public class ExternalizableUtils {
         data[offset + 1] = (byte) (value >>> 16);
         data[offset + 2] = (byte) (value >>> 8);
         data[offset + 3] = (byte) value;
+    }
+
+    /**
+     * Writes an {@link AtomicInteger} into the output.
+     */
+    @SneakyThrows
+    public static void writeAtomicInt(DataOutput out, AtomicInteger i) {
+        out.writeInt(i.get());
+    }
+
+    /**
+     * Reads an {@link AtomicInteger} from the input.
+     */
+    @SneakyThrows
+    public static AtomicInteger readAtomicInt(DataInput in) {
+        return new AtomicInteger(in.readInt());
     }
 
 }

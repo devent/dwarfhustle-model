@@ -43,6 +43,20 @@ public class DeleteObjectMessage<T extends ObjectResponseMessage> extends Messag
     public static class DeleteObjectSuccessMessage extends ObjectResponseMessage {
     }
 
+    /**
+     *
+     *
+     * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
+     */
+    @RequiredArgsConstructor
+    @ToString(callSuper = true)
+    public static class DeleteObjectErrorMessage extends ObjectResponseMessage {
+
+        public final DeleteObjectMessage<?> m;
+
+        public final Throwable ex;
+    }
+
     private final static Runnable NOP = () -> {
     };
 

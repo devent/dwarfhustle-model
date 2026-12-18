@@ -1,5 +1,5 @@
 /*
- * dwarfhustle-model-db - Manages the compile dependencies for the model.
+ * dwarfhustle-model-api - Manages the compile dependencies for the model.
  * Copyright © 2022-2025 Erwin Müller (erwin.mueller@anrisoftware.com)
  *
  * This program is free software: you can redistribute it and/or modify
@@ -15,7 +15,7 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
-package com.anrisoftware.dwarfhustle.model.db.cache;
+package com.anrisoftware.dwarfhustle.model.api.objects;
 
 import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.readStreamLongIntMap;
 import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.writeStreamLongIntMap;
@@ -24,20 +24,10 @@ import static com.anrisoftware.dwarfhustle.model.api.objects.GameBlockPos.calcIn
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
-import java.io.ObjectInput;
-import java.io.ObjectOutput;
 import java.util.Optional;
 
 import org.eclipse.collections.api.factory.primitive.LongIntMaps;
 import org.eclipse.collections.api.map.primitive.MutableLongIntMap;
-
-import com.anrisoftware.dwarfhustle.model.api.objects.GameBlockPos;
-import com.anrisoftware.dwarfhustle.model.api.objects.GameMap;
-import com.anrisoftware.dwarfhustle.model.api.objects.GameMapObject;
-import com.anrisoftware.dwarfhustle.model.api.objects.GameObject;
-import com.anrisoftware.dwarfhustle.model.api.objects.MapChunk;
-import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsGetter;
-import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsSetter;
 
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -45,7 +35,17 @@ import lombok.NoArgsConstructor;
 import lombok.ToString;
 
 /**
- * Cache entry for a {@link GameMapObject} on the {@link GameMap}.
+ * Stores the IDs of the {@link GameMapObject}s that are on the map block with
+ * the specified coordinates.
+ * <p>
+ * The {@link GameMapObject}s are stored in a separate {@code map_objects} cache
+ * because the ID is the index that encodes the map block x/y/z coordinates.
+ * <p>
+ * Each time a game object is created on the map it will be added to one
+ * {@link MapBlockObjects} with the index that encodes the map block x/y/z
+ * coordinates. That way we can retrieve all game objects on the block with the
+ * x/y/z coordinated.
+ * <p>
  *
  * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
  */
@@ -53,53 +53,42 @@ import lombok.ToString;
 @ToString(callSuper = true)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true, callSuper = false)
 @Data
-public class MapObject extends GameObject {
+public class MapBlockObjects extends GameObject {
 
-    public static final int OBJECT_TYPE = MapObject.class.getSimpleName().hashCode();
+    public static final int OBJECT_TYPE = MapBlockObjects.class.getSimpleName().hashCode();
 
-    public static MapObject setMapObject(ObjectsSetter os, MapObject mo) {
-        os.set(MapObject.OBJECT_TYPE, mo);
+    public static MapBlockObjects setMapBlockObjects(ObjectsSetter os, MapBlockObjects mo) {
+        os.set(MapBlockObjects.OBJECT_TYPE, mo);
         return mo;
     }
 
-    public static Optional<GameObject> getMapObject(ObjectsGetter og, GameMap gm, GameBlockPos pos) {
-        return getMapObject(og, gm, pos.getX(), pos.getY(), pos.getZ());
+    public static Optional<MapBlockObjects> getMapBlockObjects(ObjectsGetter og, GameMap gm, GameBlockPos pos) {
+        return getMapBlockObjects(og, gm, pos.getX(), pos.getY(), pos.getZ());
     }
 
-    public static Optional<GameObject> getMapObject(ObjectsGetter og, GameMap gm, int x, int y, int z) {
-        return getMapObject(og, gm, calcIndex(gm, x, y, z));
+    public static Optional<MapBlockObjects> getMapBlockObjects(ObjectsGetter og, GameMap gm, int x, int y, int z) {
+        return getMapBlockObjects(og, gm, calcIndex(gm, x, y, z));
     }
 
-    public static Optional<GameObject> getMapObject(ObjectsGetter og, GameMap gm, int index) {
-        return og.get(MapObject.OBJECT_TYPE, index);
+    public static Optional<MapBlockObjects> getMapBlockObjects(ObjectsGetter og, GameMap gm, int index) {
+        return og.get(MapBlockObjects.OBJECT_TYPE, index);
     }
-
-    /**
-     * The {@link MapChunk#getCid()} CID.
-     */
-    private int cid;
 
     /**
      * Stores the {@link GameMapObject} IDs to type.
      */
     private MutableLongIntMap oids = LongIntMaps.mutable.withInitialCapacity(10).asSynchronized();
 
-    public MapObject(int index) {
+    public MapBlockObjects(int index) {
         super(index);
     }
 
-    public MapObject(int index, int cid) {
-        super(index);
-        this.cid = cid;
-    }
-
-    public MapObject(int index, int type, long oid, int cid) {
-        this(index, cid);
+    public MapBlockObjects(int index, int type, long oid) {
         addObject(type, oid);
     }
 
-    public MapObject(GameMap gm, GameMapObject o, int cid) {
-        this(calcIndex(gm, o.getPos()), o.getObjectType(), o.getId(), cid);
+    public MapBlockObjects(long id, GameMap gm, GameMapObject o) {
+        this(calcIndex(gm, o.getPos()), o.getObjectType(), o.getId());
     }
 
     /**
@@ -115,7 +104,7 @@ public class MapObject extends GameObject {
     }
 
     /**
-     * Adds the object to the map.
+     * Adds the object to the map block.
      *
      * @param type the {@link GameObject#getObjectType()}.
      * @param id   the {@link GameObject#getId()}.
@@ -132,7 +121,18 @@ public class MapObject extends GameObject {
     }
 
     /**
-     * Removes the object to the map.
+     * Adds the object to the map block.
+     *
+     * @param go the {@link GameMapObject}.
+     * @return <code>true</code> if the object was added, <code>false</code> if the
+     *         object was already on the map.
+     */
+    public boolean addObject(GameMapObject go) {
+        return addObject(go.getObjectType(), go.getId());
+    }
+
+    /**
+     * Removes the object to the map block.
      *
      * @param id the {@link GameObject#getId()}.
      * @return <code>true</code> if the object was removed, <code>false</code> if
@@ -146,32 +146,34 @@ public class MapObject extends GameObject {
         return false;
     }
 
+    /**
+     * Removes the object to the map block.
+     *
+     * @param go the {@link GameMapObject}.
+     * @return <code>true</code> if the object was removed, <code>false</code> if
+     *         the object was already removed the map.
+     */
+    public boolean removeObject(GameMapObject go) {
+        return removeObject(go.getId());
+    }
+
+    /**
+     * Returns if the map block have no objects.
+     */
     public boolean isEmpty() {
         return oids.isEmpty();
     }
 
     @Override
-    public void writeExternal(ObjectOutput out) throws IOException {
-        writeStream(out);
-    }
-
-    @Override
-    public void readExternal(ObjectInput in) throws IOException, ClassNotFoundException {
-        readStream(in);
-    }
-
-    @Override
     public void writeStream(DataOutput out) throws IOException {
-        super.writeStream(out);
-        out.writeInt(cid);
+        out.writeInt((int) getId());
         writeStreamLongIntMap(out, oids);
     }
 
     @Override
     public void readStream(DataInput in) throws IOException {
-        super.readStream(in);
-        cid = in.readInt();
-        oids = ((MutableLongIntMap) readStreamLongIntMap(in)).asSynchronized();
+        this.setId(in.readInt());
+        this.oids = ((MutableLongIntMap) readStreamLongIntMap(in)).asSynchronized();
     }
 
 }

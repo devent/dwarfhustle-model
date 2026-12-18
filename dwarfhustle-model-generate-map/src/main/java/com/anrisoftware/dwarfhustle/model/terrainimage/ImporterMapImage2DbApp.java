@@ -19,7 +19,6 @@ package com.anrisoftware.dwarfhustle.model.terrainimage;
 
 import static com.anrisoftware.dwarfhustle.model.db.cache.CachePutMessage.askCachePut;
 import static com.anrisoftware.dwarfhustle.model.terrainimage.ImportImageMessage.askImportImage;
-import static java.lang.Math.pow;
 import static java.time.Duration.ofSeconds;
 import static java.util.concurrent.CompletableFuture.supplyAsync;
 
@@ -47,17 +46,16 @@ import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsGetter;
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsSetter;
 import com.anrisoftware.dwarfhustle.model.api.objects.StringObject;
 import com.anrisoftware.dwarfhustle.model.api.objects.WorldMap;
-import com.anrisoftware.dwarfhustle.model.db.buffers.GameMapBuffer;
-import com.anrisoftware.dwarfhustle.model.db.buffers.WorldMapBuffer;
 import com.anrisoftware.dwarfhustle.model.db.cache.MapObjectsJcsCacheActor;
 import com.anrisoftware.dwarfhustle.model.db.cache.StoredObjectsJcsCacheActor;
-import com.anrisoftware.dwarfhustle.model.db.lmbd.GameObjectsLmbdStorage;
-import com.anrisoftware.dwarfhustle.model.db.lmbd.GameObjectsLmbdStorage.GameObjectsLmbdStorageFactory;
-import com.anrisoftware.dwarfhustle.model.db.lmbd.MapObjectsLmbdStorage;
-import com.anrisoftware.dwarfhustle.model.db.lmbd.MapObjectsLmbdStorage.MapObjectsLmbdStorageFactory;
+import com.anrisoftware.dwarfhustle.model.db.cache.StringObjectsJcsCacheActor;
+import com.anrisoftware.dwarfhustle.model.db.rocksdb.RocksDbObjectsStore;
+import com.anrisoftware.dwarfhustle.model.db.rocksdb.RocksDbObjectsStore.RocksDbObjectsStoreFactory;
+import com.anrisoftware.dwarfhustle.model.db.strings.StringsLuceneStorage;
 import com.anrisoftware.dwarfhustle.model.db.strings.StringsLuceneStorage.StringsLuceneStorageFactory;
 import com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.KnowledgeJcsCacheActor;
 import com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.PowerLoomKnowledgeActor;
+import com.anrisoftware.dwarfhustle.model.objects.ObjectsActor;
 import com.anrisoftware.dwarfhustle.model.terrainimage.ImportImageMessage.ImportImageErrorMessage;
 import com.anrisoftware.dwarfhustle.model.terrainimage.ImportImageMessage.ImportImageSuccessMessage;
 import com.google.inject.AbstractModule;
@@ -67,7 +65,6 @@ import akka.Done;
 import akka.actor.typed.ActorRef;
 import jakarta.inject.Inject;
 import lombok.SneakyThrows;
-import lombok.val;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -88,21 +85,20 @@ public class ImporterMapImage2DbApp {
     private IDGenerator gen;
 
     @Inject
-    private GameObjectsLmbdStorageFactory goStorageFactory;
-
-    @Inject
-    private MapObjectsLmbdStorageFactory moStorageFactory;
+    private RocksDbObjectsStoreFactory goStorageFactory;
 
     @Inject
     private StringsLuceneStorageFactory soStorageFactory;
 
-    private GameObjectsLmbdStorage gameObjectsStorage;
-
-    private MapObjectsLmbdStorage mapObjectsStorage;
-
     private ActorRef<Message> importActor;
 
     private ActorRef<Message> cacheActor;
+
+    private RocksDbObjectsStore goStorage;
+
+    private RocksDbObjectsStore gmStorage;
+
+    private StringsLuceneStorage soStorage;
 
     /**
      * Initiate the importer.
@@ -121,16 +117,29 @@ public class ImporterMapImage2DbApp {
         return CompletableFuture.allOf( //
                 createObjectsCacheStage(injector).thenAccept(a -> {
                     this.cacheActor = a;
-                    createMapObjectsCacheWait(injector, mapObjectsStorage, mapObjectsStorage);
-                    createKnowledgeWait(injector, wm, gm);
-                    cacheMapWait(wm, gm);
+                    createKnowledgeWait(injector);
+                    createObjectsWait(injector);
+                    createMapObjectsCacheWait(injector);
+                    cacheMapObjectsWait(wm, gm);
                 }).toCompletableFuture(), //
-                createImporter(childInjector).toCompletableFuture()).toCompletableFuture()
-                .exceptionally(this::errorInit);
+                createStringsCacheStage(injector).thenAccept(a -> {
+                }).toCompletableFuture(),
+                //
+                createImporter(childInjector).toCompletableFuture()). //
+                toCompletableFuture().exceptionally(this::errorInit);
     }
 
     @SneakyThrows
-    private void createKnowledgeWait(Injector injector, WorldMap wm, GameMap gm) {
+    private void createObjectsWait(Injector injector) {
+        ObjectsActor.create(injector, ofSeconds(1)).whenComplete((cache, ex) -> {
+            if (ex != null) {
+                log.error("ObjectsActor", ex);
+            }
+        }).toCompletableFuture().get();
+    }
+
+    @SneakyThrows
+    private void createKnowledgeWait(Injector injector) {
         createKnowledgeCache(injector, actor).thenAccept((aa) -> {
             createPowerLoomWait(injector);
         }).toCompletableFuture().get();
@@ -141,9 +150,40 @@ public class ImporterMapImage2DbApp {
         createPowerLoom(injector, actor).toCompletableFuture().get();
     }
 
+    private CompletionStage<ActorRef<Message>> createStringsCacheStage(Injector injector) {
+        return createStringsCache(injector, supplyAsync(() -> soStorage), supplyAsync(() -> soStorage));
+    }
+
+    private static CompletionStage<ActorRef<Message>> createStringsCache(Injector injector,
+            CompletionStage<ObjectsGetter> og, CompletionStage<ObjectsSetter> os) {
+        var task = StringObjectsJcsCacheActor.create(injector, ofSeconds(1), og, os);
+        return task.whenComplete((ret, ex) -> {
+            if (ex != null) {
+                log.error("Error create cache " + StringObjectsJcsCacheActor.ID, ex);
+            } else {
+                log.debug("Cache created " + StringObjectsJcsCacheActor.ID);
+            }
+        });
+    }
+
+    private CompletionStage<ActorRef<Message>> createMapObjectsCacheWait(Injector injector) {
+        return createMapObjectsCache(injector, supplyAsync(() -> gmStorage), supplyAsync(() -> gmStorage));
+    }
+
+    private static CompletionStage<ActorRef<Message>> createMapObjectsCache(Injector injector,
+            CompletionStage<ObjectsGetter> og, CompletionStage<ObjectsSetter> os) {
+        var task = MapObjectsJcsCacheActor.create(injector, ofSeconds(1), og, os);
+        return task.whenComplete((ret, ex) -> {
+            if (ex != null) {
+                log.error("Error create cache " + MapObjectsJcsCacheActor.ID, ex);
+            } else {
+                log.debug("Cache created " + MapObjectsJcsCacheActor.ID);
+            }
+        });
+    }
+
     private CompletionStage<ActorRef<Message>> createObjectsCacheStage(Injector injector) {
-        return createObjectsCache(injector, supplyAsync(() -> gameObjectsStorage),
-                supplyAsync(() -> gameObjectsStorage));
+        return createObjectsCache(injector, supplyAsync(() -> goStorage), supplyAsync(() -> goStorage));
     }
 
     private static CompletionStage<ActorRef<Message>> createObjectsCache(Injector injector,
@@ -151,9 +191,9 @@ public class ImporterMapImage2DbApp {
         var task = StoredObjectsJcsCacheActor.create(injector, Duration.ofSeconds(30), og, os);
         return task.whenComplete((ret, ex) -> {
             if (ex != null) {
-                log.error("ObjectsJcsCacheActor.create", ex);
+                log.error("Error create cache " + StoredObjectsJcsCacheActor.ID, ex);
             } else {
-                log.debug("ObjectsJcsCacheActor created");
+                log.debug("Cache created " + StoredObjectsJcsCacheActor.ID);
             }
         });
     }
@@ -162,9 +202,9 @@ public class ImporterMapImage2DbApp {
         return PowerLoomKnowledgeActor.create(injector, ofSeconds(1), actor.getActorAsync(KnowledgeJcsCacheActor.ID),
                 actor.getObjectGetterAsync(KnowledgeJcsCacheActor.ID)).whenComplete((ret, ex) -> {
                     if (ex != null) {
-                        log.error("PowerLoomKnowledgeActor.create", ex);
+                        log.error("Error create cache " + PowerLoomKnowledgeActor.ID, ex);
                     } else {
-                        log.debug("PowerLoomKnowledgeActor created");
+                        log.debug("Cache created " + PowerLoomKnowledgeActor.ID);
                     }
                 });
     }
@@ -173,28 +213,15 @@ public class ImporterMapImage2DbApp {
             ActorSystemProvider actor) {
         return KnowledgeJcsCacheActor.create(injector, ofSeconds(10)).whenComplete((ret, ex) -> {
             if (ex != null) {
-                log.error("KnowledgeJcsCacheActor.create", ex);
+                log.error("Error create cache " + KnowledgeJcsCacheActor.ID, ex);
             } else {
-                log.debug("KnowledgeJcsCacheActor created");
+                log.debug("Cache created " + KnowledgeJcsCacheActor.ID);
             }
         });
     }
 
     @SneakyThrows
-    private static void createMapObjectsCacheWait(Injector injector, ObjectsGetter mg, ObjectsSetter ms) {
-        CompletionStage<ActorRef<Message>> res = MapObjectsJcsCacheActor.create(injector, ofSeconds(1), mg, ms)
-                .whenComplete((ret, ex) -> {
-                    if (ex != null) {
-                        log.error("MapObjectsJcsCacheActor.create", ex);
-                    } else {
-                        log.debug("MapObjectsJcsCacheActor created");
-                    }
-                });
-        res.toCompletableFuture().get();
-    }
-
-    @SneakyThrows
-    private void cacheMapWait(WorldMap wm, GameMap gm) {
+    private void cacheMapObjectsWait(WorldMap wm, GameMap gm) {
         askCachePut(cacheActor, actor.getScheduler(), ofSeconds(1), gm).toCompletableFuture().get();
         askCachePut(cacheActor, actor.getScheduler(), ofSeconds(1), wm).toCompletableFuture().get();
     }
@@ -207,24 +234,20 @@ public class ImporterMapImage2DbApp {
         if (!gameObjectsPath.isDirectory()) {
             gameObjectsPath.mkdir();
         }
-        final long mapSize = 200 * (long) pow(10, 6);
-        this.gameObjectsStorage = goStorageFactory.create(gameObjectsPath.toPath(), mapSize);
+        this.goStorage = goStorageFactory.create(gameObjectsPath.toPath());
         var mapObjectsPath = new File(root, "map-" + gm.getId());
         if (!mapObjectsPath.isDirectory()) {
             mapObjectsPath.mkdir();
         }
-        this.mapObjectsStorage = moStorageFactory.create(mapObjectsPath.toPath(), gm, mapSize);
-        gameObjectsStorage.putObject(WorldMap.OBJECT_TYPE, wm.getId(), WorldMapBuffer.calcSize(wm),
-                b -> WorldMapBuffer.setWorldMap(b, 0, wm));
-        gameObjectsStorage.putObject(GameMap.OBJECT_TYPE, gm.getId(), GameMapBuffer.SIZE,
-                b -> GameMapBuffer.setGameMap(b, 0, gm));
+        this.gmStorage = goStorageFactory.create(mapObjectsPath.toPath());
+        goStorage.set(WorldMap.OBJECT_TYPE, wm);
+        goStorage.set(GameMap.OBJECT_TYPE, gm);
         var stringsPath = new File(root, "strings");
         if (!stringsPath.isDirectory()) {
             stringsPath.mkdir();
         }
-        val soStorage = soStorageFactory.create(stringsPath.toPath());
+        this.soStorage = soStorageFactory.create(stringsPath.toPath());
         soStorage.addObject(strings);
-        soStorage.close();
     }
 
     private CompletionStage<ActorRef<Message>> createImporter(Injector injector) {
@@ -258,8 +281,9 @@ public class ImporterMapImage2DbApp {
     @SneakyThrows
     public void close() {
         shutdownImporter().toCompletableFuture().get();
-        gameObjectsStorage.close();
-        mapObjectsStorage.close();
+        goStorage.close();
+        gmStorage.close();
+        soStorage.close();
     }
 
     /**
@@ -290,6 +314,7 @@ public class ImporterMapImage2DbApp {
                 logError("ImportImageMessage", ex);
             } else if (res instanceof ImportImageSuccessMessage rm) {
                 log.info("ImportImageMessage Success");
+                onImportSuccess();
             } else if (res instanceof ImportImageErrorMessage rm) {
                 log.error("ImportImageMessage Error", rm.e);
             }
@@ -299,6 +324,9 @@ public class ImporterMapImage2DbApp {
         lock.await();
     }
 
+    private void onImportSuccess() {
+    }
+
     /**
      * Creates the {@link GameMap} according the the map properties and terrain
      * image.
@@ -306,7 +334,7 @@ public class ImporterMapImage2DbApp {
      * @param image the {@link TerrainLoadImage}
      * @return the ID of the {@link GameMap}
      */
-    public GameMap createGameMap(Properties p, TerrainLoadImage image, WorldMap wm, long name)
+    public GameMap createGameMap(Properties p, TerrainLoadImage image, WorldMap wm, StringObject name)
             throws GeneratorException {
         var gm = new GameMap(gen.generate(), image.width, image.height, image.depth);
         wm.addMap(gm);
@@ -315,21 +343,18 @@ public class ImporterMapImage2DbApp {
         gm.setArea(MapArea.create(50.99819f, 10.98348f, 50.96610f, 11.05610f));
         gm.setTimeZone(ZoneOffset.ofHours(1));
         gm.setCameraPos(0.0f, 0.0f, 83.0f);
-        // gm.setCameraPos(0.0f, 0.0f, 12.0f);
         gm.setCameraRot(0.0f, 1.0f, 0.0f, 0.0f);
         gm.setCursorZ(0);
-        gm.setName(name);
-        // gm.setName(p.getProperty("map_name"));
+        gm.setName(name.getId());
         return gm;
     }
 
     /**
      * Creates the {@link WorldMap} map properties.
      */
-    public WorldMap createWorldMap(Properties p, long name) throws GeneratorException {
+    public WorldMap createWorldMap(Properties p, StringObject name) throws GeneratorException {
         var wm = new WorldMap(gen.generate());
-        wm.setName(name);
-        // wm.setName(p.getProperty("world_name"));
+        wm.setName(name.getId());
         wm.setTime(LocalDateTime.of(2023, Month.APRIL, 15, 12, 0));
         wm.setDistanceLat(100f);
         wm.setDistanceLon(100f);

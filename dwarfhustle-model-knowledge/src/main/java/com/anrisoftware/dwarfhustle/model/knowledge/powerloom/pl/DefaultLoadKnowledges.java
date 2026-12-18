@@ -36,8 +36,8 @@ import org.eclipse.collections.api.map.primitive.MutableIntIntMap;
 import org.eclipse.collections.api.map.primitive.MutableIntObjectMap;
 
 import com.anrisoftware.dwarfhustle.model.api.map.KnowledgeBlock;
-import com.anrisoftware.dwarfhustle.model.api.materials.KnowledgeMaterial;
 import com.anrisoftware.dwarfhustle.model.api.materials.Gas;
+import com.anrisoftware.dwarfhustle.model.api.materials.KnowledgeMaterial;
 import com.anrisoftware.dwarfhustle.model.api.materials.Liquid;
 import com.anrisoftware.dwarfhustle.model.api.materials.Soil;
 import com.anrisoftware.dwarfhustle.model.api.materials.Stone;
@@ -48,7 +48,7 @@ import lombok.SneakyThrows;
 
 /**
  * Loads objects and material.
- * 
+ *
  * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
  */
 public class DefaultLoadKnowledges {

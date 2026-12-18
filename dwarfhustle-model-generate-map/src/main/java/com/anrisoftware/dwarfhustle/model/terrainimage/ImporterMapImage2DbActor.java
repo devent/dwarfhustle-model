@@ -23,13 +23,12 @@ import static com.anrisoftware.dwarfhustle.model.api.objects.WorldMap.getWorldMa
 import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.KnowledgeGetMessage.askKnowledgeObjectName;
 import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.KnowledgeGetMessage.askKnowledgeObjects;
 import static com.anrisoftware.dwarfhustle.model.objects.InsertObjectMessage.askInsertObject;
-import static java.lang.String.format;
 import static java.time.Duration.ofSeconds;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.concurrent.CompletionStage;
+import java.util.function.Consumer;
 
 import org.lable.oss.uniqueid.IDGenerator;
 
@@ -39,19 +38,15 @@ import com.anrisoftware.dwarfhustle.model.actor.ShutdownMessage;
 import com.anrisoftware.dwarfhustle.model.api.map.KnowledgeBlock;
 import com.anrisoftware.dwarfhustle.model.api.objects.GameBlockPos;
 import com.anrisoftware.dwarfhustle.model.api.objects.GameMap;
+import com.anrisoftware.dwarfhustle.model.api.objects.GameMapObject;
 import com.anrisoftware.dwarfhustle.model.api.objects.IdsObjectsProvider.IdsObjects;
-import com.anrisoftware.dwarfhustle.model.api.objects.MapChunk;
+import com.anrisoftware.dwarfhustle.model.api.objects.KnowledgeObject;
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsGetter;
-import com.anrisoftware.dwarfhustle.model.db.buffers.MapChunkBuffer;
 import com.anrisoftware.dwarfhustle.model.db.cache.AbstractJcsCacheActor;
-import com.anrisoftware.dwarfhustle.model.db.cache.MapChunksJcsCacheActor;
 import com.anrisoftware.dwarfhustle.model.db.cache.StoredObjectsJcsCacheActor;
-import com.anrisoftware.dwarfhustle.model.db.cache.StringObjectsJcsCacheActor;
-import com.anrisoftware.dwarfhustle.model.db.strings.StringsLuceneStorage.StringsLuceneStorageFactory;
 import com.anrisoftware.dwarfhustle.model.knowledge.evrete.TerrainKnowledge;
 import com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges;
 import com.anrisoftware.dwarfhustle.model.objects.InsertObjectMessage.InsertObjectSuccessMessage;
-import com.anrisoftware.dwarfhustle.model.objects.ObjectsActor;
 import com.anrisoftware.dwarfhustle.model.terrainimage.ImportImageMessage.ImportImageErrorMessage;
 import com.anrisoftware.dwarfhustle.model.terrainimage.ImportImageMessage.ImportImageSuccessMessage;
 import com.anrisoftware.dwarfhustle.model.terrainimage.TerrainImageCreateMap.TerrainImageCreateMapFactory;
@@ -66,7 +61,6 @@ import akka.actor.typed.javadsl.Behaviors;
 import akka.actor.typed.receptionist.ServiceKey;
 import jakarta.inject.Inject;
 import lombok.SneakyThrows;
-import lombok.val;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -130,9 +124,6 @@ public class ImporterMapImage2DbActor {
     private IDGenerator gen;
 
     @Inject
-    private StringsLuceneStorageFactory stringsStorageFactory;
-
-    @Inject
     private TerrainImageCreateMapFactory terrainImageCreateMap;
 
     private Injector injector;
@@ -161,67 +152,42 @@ public class ImporterMapImage2DbActor {
     @SuppressWarnings({ "rawtypes", "unchecked" })
     @SneakyThrows
     private void importImage(ImportImageMessage m) {
-        var gm = getGameMap(og, m.mapid);
-        var wm = getWorldMap(og, gm.getWorld());
-        var chunksPath = Path.of(m.root, format("%d-%d", wm.getId(), gm.getId()));
-        chunksPath.toFile().mkdir();
-        final long mapSize = 10 * (long) Math.pow(10, 9);
-        var chunksStorage = chunksStorageFactory.create(chunksPath, mapSize);
-        ImporterChunksJcsCacheActor.create(injector, ofSeconds(1), chunksStorage, chunksStorage)
-                .whenComplete((cache, ex) -> {
-                    if (ex != null) {
-                        log.error("ChunksJcsCacheActor", ex);
-                    }
-                }).toCompletableFuture().get();
-        var stringsPath = Path.of(m.root, format("strings"));
-        stringsPath.toFile().mkdir();
-        val soStorage = stringsStorageFactory.create(stringsPath);
-        StringObjectsJcsCacheActor.create(injector, ofSeconds(1), soStorage, soStorage).whenComplete((cache, ex) -> {
-            if (ex != null) {
-                log.error("StringObjectsJcsCacheActorFactory", ex);
-            }
-        }).toCompletableFuture().get();
-        ObjectsActor.create(injector, ofSeconds(1)).whenComplete((cache, ex) -> {
-            if (ex != null) {
-                log.error("ObjectsActor", ex);
-            }
-        }).toCompletableFuture().get();
+        var gm = getGameMap(og, m.mapid).orElseThrow();
+        var wm = getWorldMap(og, gm.getWorld()).orElseThrow();
         var knowledge = new TerrainKnowledge();
         var loaded = new DefaultLoadKnowledges();
         loaded.loadKnowledges((timeout, type) -> askKnowledgeObjects(actor.getActorSystem(), timeout, type));
         knowledge.setLoadedKnowledges(loaded);
         terrainImageCreateMap
-                .create(actor.getObjectGetterAsyncNow(MapChunksJcsCacheActor.ID),
-                        actor.getObjectSetterAsyncNow(MapChunksJcsCacheActor.ID), chunksStorage, knowledge)
+                .create(actor.getObjectGetterAsyncNow(StoredObjectsJcsCacheActor.ID),
+                        actor.getObjectSetterAsyncNow(StoredObjectsJcsCacheActor.ID), knowledge)
                 .startImportMapping(m.url, m.image, gm);
-        MapChunkBuffer.cacheCids(gm, chunksStorage);
-        createObjects(gm.getId(), gm.getCursor(), gm);
-        chunksStorage.shrinkCopyClose();
-        soStorage.close();
-        m.replyTo.tell(new ImportImageSuccessMessage());
-    }
-
-    @SneakyThrows
-    private void createObjects(long mid, GameBlockPos cursor, GameMap gm) {
-        var os = actor.getObjectSetterAsyncNow(StoredObjectsJcsCacheActor.ID);
-        var cg = actor.getObjectGetterAsyncNow(MapChunksJcsCacheActor.ID);
-        var chunk = MapChunk.getChunk(cg, 0);
-        var mb = MapChunkBuffer.findBlock(chunk, cursor, cg);
-        var ko = askKnowledgeObjectName(actor.getActorSystem(), ofSeconds(10), KnowledgeBlock.class, KnowledgeBlock.TYPE,
-                "block-focus");
-        var iret = askInsertObject(actor.getActorSystem(), mid, mb.getParent(), ko, cursor, ofSeconds(1), (o) -> {
+        createObjects(gm.getId(), gm.getCursor(), gm, KnowledgeBlock.class, KnowledgeBlock.TYPE, "block-focus", o -> {
             o.setElevated(true);
             o.setCanSelect(false);
             o.setHaveModel(true);
         });
+        m.replyTo.tell(new ImportImageSuccessMessage());
+    }
+
+    @SneakyThrows
+    private void createObjects(long gmid, GameBlockPos cursor, GameMap gm,
+            Class<? extends KnowledgeObject> knowledgeClass, String knowledgeType, String knowledgeName,
+            Consumer<GameMapObject> configureObject) {
+        var os = actor.getObjectSetterAsyncNow(StoredObjectsJcsCacheActor.ID);
+        var ko = askKnowledgeObjectName(actor.getActorSystem(), ofSeconds(10), knowledgeClass, knowledgeType,
+                knowledgeName);
+        var iret = askInsertObject(actor.getActorSystem(), gmid, ko, cursor, ofSeconds(1), configureObject);
         iret.whenComplete((ret, ex) -> {
             if (ex == null) {
                 if (ret instanceof InsertObjectSuccessMessage sm) {
                     gm.setCursorObject(sm.go.getId());
                     os.set(GameMap.OBJECT_TYPE, gm);
+                } else {
+                    log.error("Error askInsertObject", ret);
                 }
             } else {
-                log.error("askInsertObject", ex);
+                log.error("Error askInsertObject", ex);
             }
         }).toCompletableFuture().get(1, SECONDS);
         log.trace("createObjects done");

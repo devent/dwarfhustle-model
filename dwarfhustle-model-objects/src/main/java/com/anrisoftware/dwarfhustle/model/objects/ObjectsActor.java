@@ -19,8 +19,9 @@ package com.anrisoftware.dwarfhustle.model.objects;
 
 import static com.anrisoftware.dwarfhustle.model.actor.CreateActorMessage.createNamedActor;
 import static com.anrisoftware.dwarfhustle.model.api.objects.GameMap.getGameMap;
-import static com.anrisoftware.dwarfhustle.model.db.cache.MapObject.getMapObject;
-import static com.anrisoftware.dwarfhustle.model.db.cache.MapObject.setMapObject;
+import static com.anrisoftware.dwarfhustle.model.api.objects.GameMapObject.getGameMapObject;
+import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockObjects.getMapBlockObjects;
+import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockObjects.setMapBlockObjects;
 
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
@@ -34,17 +35,21 @@ import com.anrisoftware.dwarfhustle.model.actor.ActorSystemProvider;
 import com.anrisoftware.dwarfhustle.model.actor.MessageActor.Message;
 import com.anrisoftware.dwarfhustle.model.actor.ShutdownMessage;
 import com.anrisoftware.dwarfhustle.model.api.objects.GameMapObject;
+import com.anrisoftware.dwarfhustle.model.api.objects.GameObject;
 import com.anrisoftware.dwarfhustle.model.api.objects.IdsObjectsProvider.IdsObjects;
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsGetter;
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsSetter;
+import com.anrisoftware.dwarfhustle.model.api.objects.PlaceHolderGameMapObject;
 import com.anrisoftware.dwarfhustle.model.db.cache.CacheResponseMessage;
-import com.anrisoftware.dwarfhustle.model.db.cache.MapChunksJcsCacheActor;
-import com.anrisoftware.dwarfhustle.model.db.cache.MapObject;
 import com.anrisoftware.dwarfhustle.model.db.cache.MapObjectsJcsCacheActor;
 import com.anrisoftware.dwarfhustle.model.db.cache.StoredObjectsJcsCacheActor;
+import com.anrisoftware.dwarfhustle.model.objects.DeleteBulkObjectsMessage.DeleteBulkObjectsErrorMessage;
 import com.anrisoftware.dwarfhustle.model.objects.DeleteBulkObjectsMessage.DeleteBulkObjectsSuccessMessage;
+import com.anrisoftware.dwarfhustle.model.objects.DeleteObjectMessage.DeleteObjectErrorMessage;
 import com.anrisoftware.dwarfhustle.model.objects.DeleteObjectMessage.DeleteObjectSuccessMessage;
+import com.anrisoftware.dwarfhustle.model.objects.InsertObjectMessage.InsertObjectErrorMessage;
 import com.anrisoftware.dwarfhustle.model.objects.InsertObjectMessage.InsertObjectSuccessMessage;
+import com.anrisoftware.dwarfhustle.model.objects.RetrieveObjectsMessage.RetrieveObjectsErrorMessage;
 import com.anrisoftware.dwarfhustle.model.objects.RetrieveObjectsMessage.RetrieveObjectsSuccessMessage;
 import com.google.inject.Injector;
 import com.google.inject.assistedinject.Assisted;
@@ -64,6 +69,8 @@ import lombok.val;
 import lombok.extern.slf4j.Slf4j;
 
 /**
+ * Actor that instanciates {@link GameObject}s
+ *
  * @see InsertObjectMessage
  * @see DeleteObjectMessage
  * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
@@ -82,7 +89,6 @@ public class ObjectsActor {
     private static class InitialStateMessage extends Message {
         public final ObjectsGetter og;
         public final ObjectsSetter os;
-        public final ObjectsGetter chunks;
         public final ObjectsGetter mg;
         public final ObjectsSetter ms;
     }
@@ -118,6 +124,7 @@ public class ObjectsActor {
                         if (cause == null) {
                             return result;
                         } else {
+                            log.error("Create error", cause);
                             return new SetupErrorMessage(cause);
                         }
                     });
@@ -137,12 +144,11 @@ public class ObjectsActor {
         try {
             final var og = actor.getObjectGetterAsyncNow(StoredObjectsJcsCacheActor.ID);
             final var os = actor.getObjectSetterAsyncNow(StoredObjectsJcsCacheActor.ID);
-            final var chunks = actor.getObjectGetterAsyncNow(MapChunksJcsCacheActor.ID);
             final var mg = actor.getObjectGetterAsyncNow(MapObjectsJcsCacheActor.ID);
             final var ms = actor.getObjectSetterAsyncNow(MapObjectsJcsCacheActor.ID);
-            return new InitialStateMessage(og, os, chunks, mg, ms);
+            return new InitialStateMessage(og, os, mg, ms);
         } catch (final Exception ex) {
-            return new SetupErrorMessage(ex);
+            throw ex;
         }
     }
 
@@ -212,26 +218,24 @@ public class ObjectsActor {
      */
     @SneakyThrows
     private Behavior<Message> onInsertObject(InsertObjectMessage<? super ObjectResponseMessage> m) {
-        final GameMapObject go = m.ko.createObject(ids.generate());
-        go.setMap(m.gm);
-        go.setPos(m.pos);
-        go.setKid(m.ko.getKid());
-        go.setOid(m.ko.getKnowledgeType().hashCode());
-        go.setVisible(true);
-        go.setCanSelect(true);
-        m.setup.accept(go);
-        is.os.set(go.getObjectType(), go);
-        final var gm = getGameMap(is.og, m.gm);
-        try (var lock = gm.acquireLockMapObjects()) {
-            final var mo = getMapObject(is.mg, gm, go.getPos());
-            mo.setCid(m.cid);
-            mo.addObject(go.getObjectType(), go.getId());
-            setMapObject(is.ms, mo);
-            gm.addFilledBlock(mo.getCid(), mo.getIndex());
+        try {
+            final GameMapObject go = m.ko.createObject(ids.generate());
+            go.setMap(m.gm);
+            go.setPos(m.pos);
+            go.setVisible(true);
+            go.setCanSelect(true);
+            m.setup.accept(go);
+            is.os.set(go.getObjectType(), go);
+            final var gm = getGameMap(is.og, m.gm).orElseThrow();
+            final var mo = getMapBlockObjects(is.mg, gm, go.getPos()).orElseThrow();
+            mo.addObject(go);
             is.os.set(gm.getObjectType(), gm);
+            setMapBlockObjects(is.ms, mo);
+            m.onInserted.run();
+            m.replyTo.tell(new InsertObjectSuccessMessage(go));
+        } catch (Exception e) {
+            m.replyTo.tell(new InsertObjectErrorMessage(m, e));
         }
-        m.onInserted.run();
-        m.replyTo.tell(new InsertObjectSuccessMessage(go));
         return Behaviors.same();
     }
 
@@ -239,26 +243,22 @@ public class ObjectsActor {
      * @see DeleteObjectSuccessMessage
      */
     @SneakyThrows
-    private Behavior<Message> onDeleteObject(Object om) {
-        @SuppressWarnings("unchecked")
-        var m = (DeleteObjectMessage<? super DeleteObjectSuccessMessage>) om;
-        final GameMapObject go = is.og.get(m.type, m.id);
-        val gm = getGameMap(is.og, m.gm);
-        try (var lock = gm.acquireLockMapObjects()) {
-            val mo = getMapObject(is.mg, gm, go.getPos());
-            if (!mo.getOids().isEmpty()) {
-                mo.removeObject(m.id);
-                is.ms.set(mo.getObjectType(), mo);
-                is.os.remove(go.getObjectType(), go);
-                if (mo.isEmpty()) {
-                    gm.removeFilledBlock(mo.getCid(), mo.getIndex());
-                    is.os.set(gm.getObjectType(), gm);
-                    is.ms.remove(MapObject.OBJECT_TYPE, mo);
-                }
-            }
+    private Behavior<Message> onDeleteObject(DeleteObjectMessage<? super ObjectResponseMessage> m) {
+        try {
+            final var go = getGameMapObject(is.og, m.type, m.id).orElseThrow();
+            final val gm = getGameMap(is.og, m.gm).orElseThrow();
+            final var mo = getMapBlockObjects(is.mg, gm, go.getPos()).orElseThrow();
+            mo.removeObject(go);
+            is.os.remove(go.getObjectType(), go);
+            is.os.set(gm.getObjectType(), gm);
+            setMapBlockObjects(is.ms, mo);
+            m.onDeleted.run();
+            m.replyTo.tell(new DeleteObjectSuccessMessage());
+        } catch (
+
+        Exception e) {
+            m.replyTo.tell(new DeleteObjectErrorMessage(m, e));
         }
-        m.onDeleted.run();
-        m.replyTo.tell(new DeleteObjectSuccessMessage());
         return Behaviors.same();
     }
 
@@ -266,29 +266,25 @@ public class ObjectsActor {
      * @see DeleteBulkObjectsMessage
      */
     @SneakyThrows
-    private Behavior<Message> onDeleteBulkObjectsMessage(Object om) {
-        @SuppressWarnings("unchecked")
-        val m = (DeleteBulkObjectsMessage<? super ObjectResponseMessage>) om;
-        val gm = getGameMap(is.og, m.gm);
-        try (var lock = gm.acquireLockMapObjects()) {
+    private Behavior<Message> onDeleteBulkObjectsMessage(DeleteBulkObjectsMessage<? super ObjectResponseMessage> m) {
+        try {
+            final val gm = getGameMap(is.og, m.gm).orElseThrow();
             for (var it = m.ids.longIterator(); it.hasNext();) {
                 final long id = it.next();
-                final GameMapObject go = is.og.get(m.type, id);
-                val mo = getMapObject(is.mg, gm, go.getPos());
-                if (!mo.getOids().isEmpty()) {
-                    mo.removeObject(id);
-                    is.ms.set(mo.getObjectType(), mo);
-                    is.os.remove(go.getObjectType(), go);
-                    if (mo.isEmpty()) {
-                        gm.removeFilledBlock(mo.getCid(), mo.getIndex());
-                        is.os.set(gm.getObjectType(), gm);
-                        is.ms.remove(MapObject.OBJECT_TYPE, mo);
-                    }
-                }
+                final var go = getGameMapObject(is.og, m.type, id).orElseThrow();
+                final var mo = getMapBlockObjects(is.mg, gm, go.getPos()).orElseThrow();
+                mo.removeObject(go);
+                is.os.remove(go.getObjectType(), go);
+                is.os.set(gm.getObjectType(), gm);
+                setMapBlockObjects(is.ms, mo);
             }
+            m.onDeleted.run();
+            m.replyTo.tell(new DeleteBulkObjectsSuccessMessage());
+        } catch (
+
+        Exception e) {
+            m.replyTo.tell(new DeleteBulkObjectsErrorMessage(m, e));
         }
-        m.onDeleted.run();
-        m.replyTo.tell(new DeleteBulkObjectsSuccessMessage());
         return Behaviors.same();
     }
 
@@ -296,20 +292,20 @@ public class ObjectsActor {
      * @see RetrieveObjectsMessage
      */
     @SneakyThrows
-    private Behavior<Message> onRetrieveObjects(Object om) {
-        @SuppressWarnings("unchecked")
-        val m = (RetrieveObjectsMessage<? super ObjectResponseMessage>) om;
-        val gm = getGameMap(is.og, m.gm);
-        MutableList<GameMapObject> objects = Lists.mutable.empty();
-        try (var lock = gm.acquireLockMapObjects()) {
-            val mo = getMapObject(is.mg, gm, m.pos.getX(), m.pos.getY(), m.pos.getZ());
+    private Behavior<Message> onRetrieveObjects(RetrieveObjectsMessage<? super ObjectResponseMessage> m) {
+        try {
+            final val gm = getGameMap(is.og, m.gm).orElseThrow();
+            MutableList<GameMapObject> objects = Lists.mutable.empty();
+            final val mo = getMapBlockObjects(is.mg, gm, m.pos.getX(), m.pos.getY(), m.pos.getZ()).orElseThrow();
             mo.getOids().forEachKeyValue((id, type) -> {
-                final GameMapObject go = is.og.get(type, id);
+                final var go = getGameMapObject(is.og, type, id).orElse(PlaceHolderGameMapObject.INSTANCE);
                 objects.add(go);
             });
+            m.consumer.accept(objects);
+            m.replyTo.tell(new RetrieveObjectsSuccessMessage(objects));
+        } catch (Exception e) {
+            m.replyTo.tell(new RetrieveObjectsErrorMessage(m, e));
         }
-        m.consumer.accept(objects);
-        m.replyTo.tell(new RetrieveObjectsSuccessMessage(objects));
         return Behaviors.same();
     }
 

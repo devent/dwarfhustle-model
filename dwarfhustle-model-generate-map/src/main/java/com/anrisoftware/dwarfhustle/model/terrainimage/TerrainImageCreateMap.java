@@ -75,15 +75,15 @@ public class TerrainImageCreateMap {
     @Assisted
     private TerrainKnowledge terrainKnowledge;
 
-    public void startImport(URL url, TerrainLoadImage image, GameMap gm) throws IOException {
-        startImport0(url, image, gm, false);
+    public GameMap startImport(URL url, TerrainLoadImage image, GameMap gm) throws IOException {
+        return startImport0(url, image, gm, false);
     }
 
-    public void startImportMapping(URL url, TerrainLoadImage image, GameMap gm) throws IOException {
-        startImport0(url, image, gm, true);
+    public GameMap startImportMapping(URL url, TerrainLoadImage image, GameMap gm) throws IOException {
+        return startImport0(url, image, gm, true);
     }
 
-    private void startImport0(URL url, TerrainLoadImage image, GameMap gm, boolean useMapping) throws IOException {
+    private GameMap startImport0(URL url, TerrainLoadImage image, GameMap gm, boolean useMapping) throws IOException {
         var terrain = image.load(url);
         final int width = gm.getWidth();
         final int height = gm.getHeight();
@@ -101,6 +101,7 @@ public class TerrainImageCreateMap {
         updateTerrainBlocks(terrainBlockMaterialRules, gm);
         gm.deactivateChunks();
         log.debug("startImport done chunks for {}", url);
+        return gm;
     }
 
     private void createChunk(int[][][] terrain, GameMap gm, int x0, int y0, int z0, int width, int height, int depth,

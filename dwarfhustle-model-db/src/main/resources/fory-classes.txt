@@ -45,6 +45,7 @@ com.anrisoftware.dwarfhustle.model.api.objects.KnowledgeLoadedObject
 com.anrisoftware.dwarfhustle.model.api.objects.KnowledgeObject
 com.anrisoftware.dwarfhustle.model.api.objects.KnowledgeObjectType
 com.anrisoftware.dwarfhustle.model.api.objects.MapperObject
+com.anrisoftware.dwarfhustle.model.api.objects.MapBlockObjects
 com.anrisoftware.dwarfhustle.model.api.objects.Person
 com.anrisoftware.dwarfhustle.model.api.objects.PlaceHolderGameObject
 com.anrisoftware.dwarfhustle.model.api.objects.StringObject
@@ -69,4 +70,3 @@ com.anrisoftware.dwarfhustle.model.api.vegetations.TreeSapling
 com.anrisoftware.dwarfhustle.model.api.vegetations.TreeTrunk
 com.anrisoftware.dwarfhustle.model.api.vegetations.TreeTwig
 com.anrisoftware.dwarfhustle.model.api.vegetations.Vegetation
-com.anrisoftware.dwarfhustle.model.db.cache.MapObject

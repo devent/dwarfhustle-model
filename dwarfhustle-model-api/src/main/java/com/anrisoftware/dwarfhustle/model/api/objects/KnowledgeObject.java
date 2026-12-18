@@ -100,7 +100,6 @@ public abstract class KnowledgeObject extends GameObject {
      */
     protected void setupObject(GameObject go) {
         val o = (GameMapObject) go;
-        o.setKid(getKid());
         o.setOid(getKnowledgeType().hashCode());
     }
 

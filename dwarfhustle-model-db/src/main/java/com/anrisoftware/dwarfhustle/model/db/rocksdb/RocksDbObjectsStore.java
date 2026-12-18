@@ -37,6 +37,10 @@ import com.anrisoftware.dwarfhustle.model.api.objects.GameObject;
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsGetter;
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsSetter;
 import com.anrisoftware.dwarfhustle.model.db.fory.ForyClassRegistration;
+import com.google.inject.assistedinject.Assisted;
+import com.google.inject.assistedinject.AssistedInject;
+
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Persistent {@link ObjectsGetter}/{@link ObjectsSetter} backed by RocksDB.
@@ -51,19 +55,37 @@ import com.anrisoftware.dwarfhustle.model.db.fory.ForyClassRegistration;
  * concurrent use; the thread-local Fory instances avoid serializing all game
  * access behind a single lock.
  */
+@Slf4j
 public class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, AutoCloseable {
 
     private static final int VALUE_MAGIC = 0x44484F42; // "DHOB"
+
     private static final byte VALUE_FORMAT_VERSION = 1;
+
     private static final int HEADER_SIZE = Integer.BYTES + Byte.BYTES;
 
     static {
         RocksDB.loadLibrary();
     }
 
+    /**
+     * Factory to create {@link RocksDbObjectsStore}.
+     *
+     * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
+     */
+    public interface RocksDbObjectsStoreFactory {
+
+        RocksDbObjectsStore create(Path directory);
+
+        RocksDbObjectsStore create(Path directory, boolean syncWrites);
+    }
+
     private final Options options;
+
     private final WriteOptions writeOptions;
+
     private final RocksDB db;
+
     private final ThreadLocal<Fory> fory = ThreadLocal.withInitial(() -> {
         var fory = Fory.builder().withLanguage(Language.JAVA).build();
         return ForyClassRegistration.register(fory);
@@ -76,7 +98,8 @@ public class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, AutoCl
      * @param directory database directory
      * @throws IOException if the directory cannot be prepared
      */
-    public RocksDbObjectsStore(Path directory) throws IOException {
+    @AssistedInject
+    public RocksDbObjectsStore(@Assisted Path directory) throws IOException {
         this(directory, true);
     }
 
@@ -89,7 +112,8 @@ public class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, AutoCl
      * @throws IOException if the directory cannot be prepared
      */
     @SuppressWarnings("resource")
-    public RocksDbObjectsStore(Path directory, boolean syncWrites) throws IOException {
+    @AssistedInject
+    public RocksDbObjectsStore(@Assisted Path directory, @Assisted boolean syncWrites) throws IOException {
         Objects.requireNonNull(directory, "directory");
         Files.createDirectories(directory);
         this.options = new Options().setCreateIfMissing(true);
@@ -105,6 +129,7 @@ public class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, AutoCl
 
     @Override
     public <T extends GameObject> Optional<T> get(int type, long key) throws ObjectsGetterException {
+        log.trace("get {}/{}", type, key);
         try {
             byte[] value = db.get(key(type, key));
             if (value == null) {
@@ -127,6 +152,7 @@ public class RocksDbObjectsStore implements ObjectsGetter, ObjectsSetter, AutoCl
     public void set(int type, GameObject object) throws ObjectsSetterException {
         Objects.requireNonNull(object, "object");
         checkType(type, object);
+        log.trace("set {}/{}", object);
         try {
             db.put(writeOptions, key(type, object.getId()), encode(object));
         } catch (RocksDBException | RuntimeException e) {

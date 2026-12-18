@@ -39,6 +39,7 @@ import com.anrisoftware.dwarfhustle.model.actor.ShutdownMessage;
 import com.anrisoftware.dwarfhustle.model.api.objects.GameMap;
 import com.anrisoftware.dwarfhustle.model.api.objects.GameMapObject;
 import com.anrisoftware.dwarfhustle.model.api.objects.GameObject;
+import com.anrisoftware.dwarfhustle.model.api.objects.MapBlockObjects;
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsGetter;
 import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsSetter;
 import com.google.inject.Injector;
@@ -56,8 +57,14 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Cache for {@link GameMapObject} on a {@link GameMap}. The cache will contain
- * {@link MapObject} that contains a ID to the {@link GameMapObject} and not the
- * object itself. All {@link GameMapObject}(s) are cached in a separate cache.
+ * {@link MapBlockObjects} that contains a ID to the {@link GameMapObject} and
+ * not the object itself. That is because the ID of the {@link MapBlockObjects}
+ * is the index containing the encoded map block x/y/z coordinates and not the
+ * normal {@link GameObject#getId()}.
+ * <p>
+ * All the references {@link GameMapObject}(s) are cached in a separate cache.
+ * <p>
+ * TODO: how to have the cache for multiple {@link GameMap} loaded at once.
  *
  * @author Erwin Müller, {@code <erwin@muellerpublic.de>}
  */
@@ -165,7 +172,7 @@ public class MapObjectsJcsCacheActor extends AbstractJcsCacheActor {
     @Override
     protected <T extends GameObject> Optional<T> getValueFromBackend(int type, long key) {
         final int index = (int) key;
-        final var mo = new MapObject(index);
+        final var mo = new MapBlockObjects(index);
         storeValueBackend(mo);
         return Optional.of((T) mo);
     }
@@ -173,7 +180,7 @@ public class MapObjectsJcsCacheActor extends AbstractJcsCacheActor {
     @Override
     protected void removeValueBackend(int type, GameObject go) {
         objects.remove(go.getId());
-        os.remove(MapObject.OBJECT_TYPE, go);
+        os.remove(MapBlockObjects.OBJECT_TYPE, go);
     }
 
     /**
@@ -183,7 +190,7 @@ public class MapObjectsJcsCacheActor extends AbstractJcsCacheActor {
         for (final var it = objects.longIterator(); it.hasNext();) {
             val next = it.next();
             val go = cache.get(next);
-            os.set(MapObject.OBJECT_TYPE, go);
+            os.set(MapBlockObjects.OBJECT_TYPE, go);
         }
         return Behaviors.stopped();
     }
