@@ -23,7 +23,6 @@ import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
-import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -52,14 +51,13 @@ public class WorldMap extends GameObject implements StoredObject {
 
     public static final int OBJECT_TYPE = WorldMap.class.getSimpleName().hashCode();
 
-    public static Optional<GameObject> getWorldMap(ObjectsGetter og, long id) {
+    public static Optional<WorldMap> getWorldMap(ObjectsGetter og, long id) {
         return og.get(OBJECT_TYPE, id);
     }
 
-    /**
-     * Record ID set after the object was once stored in the backend.
-     */
-    private Serializable rid;
+    public static void setWorldMap(ObjectsSetter og, WorldMap wm) {
+        og.set(OBJECT_TYPE, wm);
+    }
 
     /**
      * The name of the world.

@@ -164,5 +164,4 @@ public class StringObjectsJcsCacheActor extends AbstractJcsCacheActor {
                 .onMessage(ShutdownMessage.class, this::onShutdown)//
         ;
     }
-
 }

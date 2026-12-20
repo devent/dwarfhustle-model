@@ -152,5 +152,4 @@ public class MockStoredObjectsJcsCacheActor extends AbstractJcsCacheActor {
         return super.getInitialBehavior()//
         ;
     }
-
 }

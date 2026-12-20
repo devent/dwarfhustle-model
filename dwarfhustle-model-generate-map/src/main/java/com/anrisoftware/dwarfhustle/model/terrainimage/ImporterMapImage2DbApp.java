@@ -352,8 +352,8 @@ public class ImporterMapImage2DbApp {
     /**
      * Creates the {@link WorldMap} map properties.
      */
-    public WorldMap createWorldMap(Properties p, StringObject name) throws GeneratorException {
-        var wm = new WorldMap(gen.generate());
+    public WorldMap createWorldMap(Properties p, StringObject name) {
+        var wm = new WorldMap(0);
         wm.setName(name.getId());
         wm.setTime(LocalDateTime.of(2023, Month.APRIL, 15, 12, 0));
         wm.setDistanceLat(100f);

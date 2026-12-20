@@ -153,5 +153,4 @@ public class KnowledgeJcsCacheActor extends AbstractJcsCacheActor {
     protected <T extends GameObject> Optional<T> getValueFromBackend(int type, long key) {
         throw new UnsupportedOperationException();
     }
-
 }

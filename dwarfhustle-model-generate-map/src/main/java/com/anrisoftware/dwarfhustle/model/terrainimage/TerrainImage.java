@@ -65,4 +65,8 @@ public enum TerrainImage {
     public String getImageName() {
         return String.format("terrain-%d-%d-%d-%d.png", w, h, d, columns);
     }
+
+    public String getImageDir() {
+        return String.format("terrain_%d_%d_%d_%d", w, h, d, columns);
+    }
 }

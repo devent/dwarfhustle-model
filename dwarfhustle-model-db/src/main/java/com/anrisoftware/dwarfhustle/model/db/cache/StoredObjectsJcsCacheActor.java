@@ -226,5 +226,4 @@ public class StoredObjectsJcsCacheActor extends AbstractJcsCacheActor {
                 .onMessage(ShutdownMessage.class, this::onShutdown)//
         ;
     }
-
 }

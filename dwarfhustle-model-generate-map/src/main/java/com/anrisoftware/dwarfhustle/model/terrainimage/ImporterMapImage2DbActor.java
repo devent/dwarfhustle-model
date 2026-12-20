@@ -19,7 +19,6 @@ package com.anrisoftware.dwarfhustle.model.terrainimage;
 
 import static com.anrisoftware.dwarfhustle.model.actor.CreateActorMessage.createNamedActor;
 import static com.anrisoftware.dwarfhustle.model.api.objects.GameMap.getGameMap;
-import static com.anrisoftware.dwarfhustle.model.api.objects.WorldMap.getWorldMap;
 import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.KnowledgeGetMessage.askKnowledgeObjectName;
 import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.KnowledgeGetMessage.askKnowledgeObjects;
 import static com.anrisoftware.dwarfhustle.model.objects.InsertObjectMessage.askInsertObject;
@@ -126,13 +125,10 @@ public class ImporterMapImage2DbActor {
     @Inject
     private TerrainImageCreateMapFactory terrainImageCreateMap;
 
-    private Injector injector;
-
     /**
      * @see #getInitialBehavior()
      */
     public Behavior<Message> start(Injector injector) {
-        this.injector = injector;
         return getInitialBehavior().build();
     }
 
@@ -153,7 +149,6 @@ public class ImporterMapImage2DbActor {
     @SneakyThrows
     private void importImage(ImportImageMessage m) {
         var gm = getGameMap(og, m.mapid).orElseThrow();
-        var wm = getWorldMap(og, gm.getWorld()).orElseThrow();
         var knowledge = new TerrainKnowledge();
         var loaded = new DefaultLoadKnowledges();
         loaded.loadKnowledges((timeout, type) -> askKnowledgeObjects(actor.getActorSystem(), timeout, type));

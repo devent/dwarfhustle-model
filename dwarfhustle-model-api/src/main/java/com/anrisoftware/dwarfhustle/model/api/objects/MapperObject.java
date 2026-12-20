@@ -23,7 +23,6 @@ import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
-import java.io.Serializable;
 import java.util.Optional;
 
 import org.eclipse.collections.api.factory.primitive.LongSets;
@@ -56,10 +55,6 @@ public class MapperObject extends GameObject implements StoredObject {
     public static void setTableObject(ObjectsSetter os, MapperObject gm) {
         os.set(OBJECT_TYPE, gm);
     }
-
-    @EqualsAndHashCode.Exclude
-    @ToString.Exclude
-    private Serializable rid;
 
     private long parent;
 

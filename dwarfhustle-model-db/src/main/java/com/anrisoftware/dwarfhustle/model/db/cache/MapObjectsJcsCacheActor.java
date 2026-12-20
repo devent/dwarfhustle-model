@@ -201,5 +201,4 @@ public class MapObjectsJcsCacheActor extends AbstractJcsCacheActor {
                 .onMessage(ShutdownMessage.class, this::onShutdown)//
         ;
     }
-
 }
