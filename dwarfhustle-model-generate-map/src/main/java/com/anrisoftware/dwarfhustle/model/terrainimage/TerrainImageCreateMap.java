@@ -26,7 +26,6 @@ import java.io.IOException;
 import java.net.URL;
 import java.util.Map;
 import java.util.NoSuchElementException;
-import java.util.concurrent.ForkJoinPool;
 
 import org.evrete.api.Knowledge;
 
@@ -138,19 +137,8 @@ public class TerrainImageCreateMap {
     }
 
     private void updateTerrainBlocks(Knowledge knowledge, GameMap gm) {
-        var pool = new ForkJoinPool(4);
-        try {
-            pool.submit(
-                    () -> gm.getChunks().parallelStream().forEach(chunk -> updateTerrainBlocks(knowledge, gm, chunk)))
-                    .get();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException("Interrupted while updating terrain chunks", e);
-        } catch (java.util.concurrent.ExecutionException e) {
-            throw new RuntimeException("Failed to update terrain chunks", e.getCause());
-        } finally {
-            pool.shutdown();
-            pool.close();
+        for (var chunk : gm.getChunks()) {
+            updateTerrainBlocks(knowledge, gm, chunk);
         }
     }
 

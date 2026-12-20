@@ -56,8 +56,8 @@ import com.anrisoftware.dwarfhustle.model.db.strings.StringsLuceneStorage.String
 import com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.KnowledgeJcsCacheActor;
 import com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.PowerLoomKnowledgeActor;
 import com.anrisoftware.dwarfhustle.model.objects.ObjectsActor;
-import com.anrisoftware.dwarfhustle.model.terrainimage.ImportImageMessage.ImportImageErrorMessage;
-import com.anrisoftware.dwarfhustle.model.terrainimage.ImportImageMessage.ImportImageSuccessMessage;
+import com.anrisoftware.dwarfhustle.model.terrainimage.LoadGameMapMessage.LoadGameMapErrorMessage;
+import com.anrisoftware.dwarfhustle.model.terrainimage.LoadGameMapMessage.LoadGameMapSuccessMessage;
 import com.google.inject.AbstractModule;
 import com.google.inject.Injector;
 
@@ -312,10 +312,10 @@ public class LoadMapFromDbApp {
         ret.whenComplete((res, ex) -> {
             if (ex != null) {
                 logError("LoadGameMapMessage", ex);
-            } else if (res instanceof ImportImageSuccessMessage rm) {
+            } else if (res instanceof LoadGameMapSuccessMessage rm) {
                 log.info("LoadGameMapMessage Success");
-                onLoadSuccess();
-            } else if (res instanceof ImportImageErrorMessage rm) {
+                onLoadSuccess(rm);
+            } else if (res instanceof LoadGameMapErrorMessage rm) {
                 log.error("LoadGameMapMessage Error", rm.e);
             }
             lock.countDown();
@@ -324,7 +324,9 @@ public class LoadMapFromDbApp {
         lock.await();
     }
 
-    private void onLoadSuccess() {
+    private void onLoadSuccess(LoadGameMapSuccessMessage rm) {
+        System.out.println(rm.wm); // TODO
+        System.out.println(rm.gm); // TODO
     }
 
 }

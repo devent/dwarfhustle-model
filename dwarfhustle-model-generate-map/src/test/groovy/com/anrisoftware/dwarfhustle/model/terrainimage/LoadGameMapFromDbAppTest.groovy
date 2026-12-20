@@ -69,9 +69,7 @@ class LoadGameMapFromDbAppTest {
         //args << of(TerrainImage.terrain_32_32_32_4, mapProperties)
         //args << of(TerrainImage.terrain_32_32_32_8, mapProperties)
         args << of(TerrainImage.terrain_128_128_128_8)
-        //args << of(TerrainImage.terrain_512_512_128_16, mapProperties)
-        //args << of(TerrainImage.terrain_512_512_128_32, mapProperties)
-        //args << of(TerrainImage.terrain_512_512_128_64, mapProperties)
+        //args << of(TerrainImage.terrain_512_512_128_16)
         Stream.of(args as Object[])
     }
 
