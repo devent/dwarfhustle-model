@@ -43,65 +43,65 @@ import org.evrete.dsl.annotation.EventSubscription;
  */
 public class AbstractTerrainRules {
 
-    int materialOxygen;
+    public int materialOxygen;
 
-    MutableIntList solids;
+    public MutableIntList solids;
 
-    MutableIntList liquids;
+    public MutableIntList liquids;
 
-    MutableIntList gases;
+    public MutableIntList gases;
 
-    MutableIntIntMap objects;
+    public MutableIntIntMap objects;
 
-    int block;
+    public int block;
 
-    int water;
+    public int water;
 
-    int ramp_tri_n;
+    public int ramp_tri_n;
 
-    int ramp_tri_e;
+    public int ramp_tri_e;
 
-    int ramp_tri_s;
+    public int ramp_tri_s;
 
-    int ramp_tri_w;
+    public int ramp_tri_w;
 
-    int ramp_single;
+    public int ramp_single;
 
-    int ramp_perp_n;
+    public int ramp_perp_n;
 
-    int ramp_perp_e;
+    public int ramp_perp_e;
 
-    int ramp_perp_s;
+    public int ramp_perp_s;
 
-    int ramp_perp_w;
+    public int ramp_perp_w;
 
-    int ramp_edge_in_ne;
+    public int ramp_edge_in_ne;
 
-    int ramp_edge_in_nw;
+    public int ramp_edge_in_nw;
 
-    int ramp_edge_in_se;
+    public int ramp_edge_in_se;
 
-    int ramp_edge_in_sw;
+    public int ramp_edge_in_sw;
 
-    int ramp_edge_out_ne;
+    public int ramp_edge_out_ne;
 
-    int ramp_edge_out_nw;
+    public int ramp_edge_out_nw;
 
-    int ramp_edge_out_se;
+    public int ramp_edge_out_se;
 
-    int ramp_edge_out_sw;
+    public int ramp_edge_out_sw;
 
-    int ramp_corner_ne;
+    public int ramp_corner_ne;
 
-    int ramp_corner_nw;
+    public int ramp_corner_nw;
 
-    int ramp_corner_se;
+    public int ramp_corner_se;
 
-    int ramp_corner_sw;
+    public int ramp_corner_sw;
 
-    int ramp_two_ne;
+    public int ramp_two_ne;
 
-    int ramp_two_se;
+    public int ramp_two_se;
 
     @EventSubscription
     public void onSessionFire(SessionFireEvent event) {
