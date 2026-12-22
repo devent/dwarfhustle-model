@@ -98,12 +98,14 @@ class ListKnowledges {
         tidType = injector.getInstance(Key.get(new TypeLiteral<IntObjectMap<String>>(){}, named("knowledge-tidTypeMap")))
         KnowledgeJcsCacheActor.create(injector, ofSeconds(1)).whenComplete({ it, ex ->
             cacheActor = it
-        } ).get()
+        }).get()
         PowerLoomKnowledgeActor.create(injector, ofSeconds(1),
-                supplyAsync({cacheActor}), actor.getObjectGetterAsync(KnowledgeJcsCacheActor.ID)).
+                supplyAsync({
+                    cacheActor
+                }), actor.getObjectGetterAsync(KnowledgeJcsCacheActor.ID)).
                 whenComplete({ it, ex ->
                     knowledgeActor = it
-                } ).get()
+                }).get()
     }
 
     @AfterAll

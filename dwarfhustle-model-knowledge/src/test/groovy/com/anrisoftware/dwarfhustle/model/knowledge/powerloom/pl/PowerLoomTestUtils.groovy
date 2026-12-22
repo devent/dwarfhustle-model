@@ -43,7 +43,9 @@ class PowerLoomTestUtils {
         PlIterator answer = PLI.sRetrieve(query, module, env);
         printSeparator();
         println "Answers to query `$query`"
-        StreamSupport.stream(new PowerLoomSpliteratorSupport(answer.listify()).spliterator(), false).forEach({ v -> println v })
+        StreamSupport.stream(new PowerLoomSpliteratorSupport(answer.listify()).spliterator(), false).forEach({ v ->
+            println v
+        })
         printSeparator();
     }
 
