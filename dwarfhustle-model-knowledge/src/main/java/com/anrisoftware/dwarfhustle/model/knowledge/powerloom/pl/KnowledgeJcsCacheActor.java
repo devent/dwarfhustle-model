@@ -77,12 +77,6 @@ public class KnowledgeJcsCacheActor extends AbstractJcsCacheActor {
                 TimerScheduler<Message> timer, ObjectsGetter og, ObjectsSetter os);
     }
 
-    public static Behavior<Message> create(Injector injector, AbstractJcsCacheActorFactory actorFactory,
-            CompletionStage<CacheAccess<Object, GameObject>> initCacheAsync) {
-        return AbstractJcsCacheActor.create(injector, actorFactory, ObjectsGetter.EMPTY, ObjectsSetter.EMPTY,
-                initCacheAsync);
-    }
-
     /**
      * Creates the {@link KnowledgeJcsCacheActor}.
      *
@@ -96,7 +90,13 @@ public class KnowledgeJcsCacheActor extends AbstractJcsCacheActor {
         return createNamedActor(system, timeout, ID, KEY, NAME, create(injector, actorFactory, initCache));
     }
 
-    public static CompletableFuture<CacheAccess<Object, GameObject>> createInitCacheAsync() {
+    private static Behavior<Message> create(Injector injector, AbstractJcsCacheActorFactory actorFactory,
+            CompletionStage<CacheAccess<Object, GameObject>> initCacheAsync) {
+        return AbstractJcsCacheActor.create(injector, actorFactory, ObjectsGetter.EMPTY, ObjectsSetter.EMPTY,
+                initCacheAsync);
+    }
+
+    private static CompletableFuture<CacheAccess<Object, GameObject>> createInitCacheAsync() {
         CompletableFuture<CacheAccess<Object, GameObject>> initCache = CompletableFuture.supplyAsync(() -> {
             try {
                 return JCS.getInstance("knowledge");

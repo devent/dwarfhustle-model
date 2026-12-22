@@ -115,7 +115,7 @@ public class DefaultLoadKnowledges {
 
     public static final int OBJECT_RAMP_TWO_SE_NAME = "object-ramp-two-se".hashCode();
 
-    protected static final Duration ASK_TIMEOUT = Duration.of(10, ChronoUnit.SECONDS);
+    protected static final Duration ASK_TIMEOUT = Duration.of(10000000, ChronoUnit.SECONDS);
 
     protected final IntObjectMap<IntList> materials;
 
@@ -255,7 +255,7 @@ public class DefaultLoadKnowledges {
                     });
                 }).toCompletableFuture() //
         ) //
-                .get(30, TimeUnit.SECONDS);
+                .get(3000, TimeUnit.SECONDS);
     }
 
     protected void knowledgeGet(Iterable<KnowledgeObject> res, MutableIntList dest, Consumer<KnowledgeObject> consume) {

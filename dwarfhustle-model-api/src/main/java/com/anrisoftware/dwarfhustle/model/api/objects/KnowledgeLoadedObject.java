@@ -17,6 +17,10 @@
  */
 package com.anrisoftware.dwarfhustle.model.api.objects;
 
+import java.io.IOException;
+import java.io.ObjectInput;
+import java.io.ObjectOutput;
+
 import org.eclipse.collections.api.list.ListIterable;
 
 import lombok.AllArgsConstructor;
@@ -72,5 +76,18 @@ public class KnowledgeLoadedObject extends GameObject {
 
     public int getKid() {
         return id2Kid(getId());
+    }
+
+    @Override
+    public void writeExternal(ObjectOutput out) throws IOException {
+        super.writeExternal(out);
+        out.writeObject(objects);
+    }
+
+    @SuppressWarnings("unchecked")
+    @Override
+    public void readExternal(ObjectInput in) throws IOException, ClassNotFoundException {
+        super.readExternal(in);
+        this.objects = (ListIterable<KnowledgeObject>) in.readObject();
     }
 }
