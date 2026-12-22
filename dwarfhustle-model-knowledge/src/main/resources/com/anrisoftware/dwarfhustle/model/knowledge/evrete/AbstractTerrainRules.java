@@ -1,13 +1,42 @@
 package com.anrisoftware.dwarfhustle.model.knowledge.evrete;
 
-import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.*;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.MATERIALS_GASES_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.MATERIALS_LIQUIDS_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.MATERIALS_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.MATERIALS_SOLIDS_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.MATERIAL_OXYGEN_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECTS_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_BLOCK_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_CORNER_NE_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_CORNER_NW_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_CORNER_SE_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_CORNER_SW_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_EDGE_IN_NE_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_EDGE_IN_NW_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_EDGE_IN_SE_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_EDGE_IN_SW_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_EDGE_OUT_NE_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_EDGE_OUT_NW_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_EDGE_OUT_SE_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_EDGE_OUT_SW_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_PERP_E_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_PERP_N_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_PERP_S_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_PERP_W_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_SINGLE_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_TRI_E_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_TRI_N_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_TRI_S_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_TRI_W_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_TWO_NE_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_RAMP_TWO_SE_NAME;
+import static com.anrisoftware.dwarfhustle.model.knowledge.powerloom.pl.DefaultLoadKnowledges.OBJECT_WATER_NAME;
 
 import org.eclipse.collections.api.list.primitive.MutableIntList;
 import org.eclipse.collections.api.map.primitive.MutableIntIntMap;
 import org.eclipse.collections.api.map.primitive.MutableIntObjectMap;
-import org.evrete.api.Environment;
-import org.evrete.dsl.Phase;
-import org.evrete.dsl.annotation.PhaseListener;
+import org.evrete.api.events.SessionFireEvent;
+import org.evrete.dsl.annotation.EventSubscription;
 
 /**
  * Setups the IDs of the materials and objects.
@@ -21,11 +50,11 @@ public class AbstractTerrainRules {
     MutableIntList liquids;
 
     MutableIntList gases;
-    
+
     MutableIntIntMap objects;
 
     int block;
-    
+
     int water;
 
     int ramp_tri_n;
@@ -68,20 +97,20 @@ public class AbstractTerrainRules {
 
     int ramp_corner_se;
 
-    int ramp_corner_sw;    
+    int ramp_corner_sw;
 
     int ramp_two_ne;
 
-    int ramp_two_se;    
+    int ramp_two_se;
 
-    @PhaseListener(Phase.CREATE)
-    public void initResources(Environment env) {
-        MutableIntObjectMap<MutableIntList> materials = env.get(MATERIALS_NAME);
+    @EventSubscription
+    public void onSessionFire(SessionFireEvent event) {
+        MutableIntObjectMap<MutableIntList> materials = event.getSession().get(MATERIALS_NAME);
         this.materialOxygen = materials.get(MATERIAL_OXYGEN_NAME).get(0);
         this.solids = materials.get(MATERIALS_SOLIDS_NAME);
         this.liquids = materials.get(MATERIALS_LIQUIDS_NAME);
         this.gases = materials.get(MATERIALS_GASES_NAME);
-        this.objects = env.get(OBJECTS_NAME);
+        this.objects = event.getSession().get(OBJECTS_NAME);
         this.block = objects.get(OBJECT_BLOCK_NAME);
         this.water = objects.get(OBJECT_WATER_NAME);
         this.ramp_tri_n = objects.get(OBJECT_RAMP_TRI_N_NAME);
