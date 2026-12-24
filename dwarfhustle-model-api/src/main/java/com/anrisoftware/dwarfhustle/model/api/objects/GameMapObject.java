@@ -32,11 +32,12 @@ import lombok.ToString;
 /**
  * Game object on the game map.
  * <p>
- * Size 56 bytes
+ * Size 60 bytes
  * <ul>
  * <li>8(super)
  * <li>8(map)
  * <li>12(pos x/y/z)
+ * <li>4(kid)
  * <li>4(oid)
  * <li>4(p)
  * <li>12(size x/y/z)
@@ -69,6 +70,11 @@ public abstract class GameMapObject extends GameObject implements StoredObject, 
      * Sets the X, Y and Z position of a {@link GameMapObject} on the game map.
      */
     private GameBlockPos pos = new GameBlockPos();
+
+    /**
+     * Knowledge KID.
+     */
+    private int kid;
 
     /**
      * Knowledge object ID.
@@ -143,6 +149,7 @@ public abstract class GameMapObject extends GameObject implements StoredObject, 
         super.writeStream(out);
         out.writeLong(map);
         getPos().writeStream(out);
+        out.writeInt(kid);
         out.writeInt(oid);
         p.writeStream(out);
         getSize().writeStream(out);
@@ -155,6 +162,7 @@ public abstract class GameMapObject extends GameObject implements StoredObject, 
         super.readStream(in);
         this.map = in.readLong();
         this.pos.readStream(in);
+        this.kid = in.readInt();
         this.oid = in.readInt();
         this.p.readStream(in);
         this.size.readStream(in);

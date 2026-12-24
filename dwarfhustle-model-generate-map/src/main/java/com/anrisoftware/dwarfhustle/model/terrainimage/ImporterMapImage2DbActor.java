@@ -166,13 +166,12 @@ public class ImporterMapImage2DbActor {
     }
 
     @SneakyThrows
-    private void createObjects(long gmid, GameBlockPos cursor, GameMap gm,
-            Class<? extends KnowledgeObject> knowledgeClass, String knowledgeType, String knowledgeName,
-            Consumer<GameMapObject> configureObject) {
+    private void createObjects(long gmid, GameBlockPos pos, GameMap gm, Class<? extends KnowledgeObject> knowledgeClass,
+            String knowledgeType, String knowledgeName, Consumer<GameMapObject> configureObject) {
         var os = actor.getObjectSetterAsyncNow(StoredObjectsJcsCacheActor.ID);
         var ko = askKnowledgeObjectName(actor.getActorSystem(), ofSeconds(10), knowledgeClass, knowledgeType,
                 knowledgeName);
-        var iret = askInsertObject(actor.getActorSystem(), gmid, ko, cursor, ofSeconds(1), configureObject);
+        var iret = askInsertObject(actor.getActorSystem(), gmid, ko, pos, ofSeconds(1), configureObject);
         iret.whenComplete((ret, ex) -> {
             if (ex == null) {
                 if (ret instanceof InsertObjectSuccessMessage sm) {

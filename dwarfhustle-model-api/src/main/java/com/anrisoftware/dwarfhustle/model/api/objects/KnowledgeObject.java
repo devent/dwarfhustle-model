@@ -20,6 +20,7 @@ package com.anrisoftware.dwarfhustle.model.api.objects;
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
+import java.util.Optional;
 
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -52,6 +53,14 @@ public abstract class KnowledgeObject extends GameObject {
      */
     public static int id2Kid(long id) {
         return (int) (id >> 32);
+    }
+
+    public static Optional<KnowledgeObject> getKnowledgeObject(ObjectsGetter og, int type, long id) {
+        return og.get(type, id);
+    }
+
+    public static void setKnowledgeObject(ObjectsSetter os, KnowledgeObject o) {
+        os.set(o.getObjectType(), o);
     }
 
     /**
@@ -100,6 +109,7 @@ public abstract class KnowledgeObject extends GameObject {
      */
     protected void setupObject(GameObject go) {
         val o = (GameMapObject) go;
+        o.setKid(kid);
         o.setOid(getKnowledgeType().hashCode());
     }
 

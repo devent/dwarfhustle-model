@@ -42,7 +42,7 @@ public class StringObject extends GameObject implements StoredObject {
 
     public static final int OBJECT_TYPE = "_dwarfhustle_StringObject".hashCode();
 
-    public static Optional<GameObject> getStringObject(ObjectsGetter og, long id) {
+    public static Optional<StringObject> getStringObject(ObjectsGetter og, long id) {
         return og.get(OBJECT_TYPE, id);
     }
 

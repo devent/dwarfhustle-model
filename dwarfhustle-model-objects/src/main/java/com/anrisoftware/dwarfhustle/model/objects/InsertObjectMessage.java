@@ -82,7 +82,7 @@ public class InsertObjectMessage<T extends ObjectResponseMessage> extends Messag
                 a.scheduler());
     }
 
-    private static final Consumer<GameMapObject> NOP_CONSUMER = go -> {
+    private static final Consumer<GameMapObject> NOP_CONSUMER = _ -> {
     };
 
     private final static Runnable NOP = () -> {

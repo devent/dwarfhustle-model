@@ -18,7 +18,9 @@
 package com.anrisoftware.dwarfhustle.model.api.objects;
 
 import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.readStreamIntCollection;
+import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.readStreamIntObjectMapSupplier;
 import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.writeStreamIntCollection;
+import static com.anrisoftware.dwarfhustle.model.api.objects.ExternalizableUtils.writeStreamIntObjectMap;
 import static com.anrisoftware.dwarfhustle.model.api.objects.GameBlockPos.calcIndex;
 import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags.EMPTY;
 import static com.anrisoftware.dwarfhustle.model.api.objects.MapBlockFlags.LIQUID;
@@ -35,8 +37,10 @@ import java.util.concurrent.Semaphore;
 
 import org.eclipse.collections.api.factory.primitive.IntLists;
 import org.eclipse.collections.api.factory.primitive.IntObjectMaps;
+import org.eclipse.collections.api.factory.primitive.LongSets;
 import org.eclipse.collections.api.list.primitive.MutableIntList;
 import org.eclipse.collections.api.map.primitive.MutableIntObjectMap;
+import org.lable.oss.uniqueid.IDGenerator;
 
 import com.google.auto.service.AutoService;
 
@@ -45,6 +49,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.SneakyThrows;
 import lombok.ToString;
 
 /**
@@ -84,6 +89,8 @@ public class GameMap extends GameObject implements StoredObject {
     private GameBlockPos cursor = new GameBlockPos(0, 0, 0);
     private float[] sunPos = new float[3];
     private int climateZone;
+
+    private MutableIntObjectMap<MapperObject> objectForTypeMap;
 
     /** Selected block indices. */
     @EqualsAndHashCode.Exclude
@@ -171,6 +178,8 @@ public class GameMap extends GameObject implements StoredObject {
         final MutableIntObjectMap<MapChunk> chunks = IntObjectMaps.mutable.withInitialCapacity(100);
         this.chunks = chunks.asSynchronized();
         this.blockPropertiesCache = createBlockPropertiesCache();
+        final MutableIntObjectMap<MapperObject> objectForTypeMap = IntObjectMaps.mutable.withInitialCapacity(100);
+        this.objectForTypeMap = objectForTypeMap.asSynchronized();
     }
 
     public GameMap(long id, int width, int height, int depth) {
@@ -184,6 +193,8 @@ public class GameMap extends GameObject implements StoredObject {
         final MutableIntObjectMap<MapChunk> chunks = IntObjectMaps.mutable.withInitialCapacity(100);
         this.chunks = chunks.asSynchronized();
         this.blockPropertiesCache = createBlockPropertiesCache();
+        final MutableIntObjectMap<MapperObject> objectForTypeMap = IntObjectMaps.mutable.withInitialCapacity(100);
+        this.objectForTypeMap = objectForTypeMap.asSynchronized();
     }
 
     public GameMap(byte[] idbuf, int width, int height, int depth) {
@@ -491,6 +502,7 @@ public class GameMap extends GameObject implements StoredObject {
         for (final MapChunk chunk : chunks.values()) {
             chunk.writeStream(out);
         }
+        writeStreamIntObjectMap(out, objectForTypeMap);
     }
 
     @Override
@@ -521,6 +533,11 @@ public class GameMap extends GameObject implements StoredObject {
         this.selectedObjectType = in.readInt();
         this.selectedObjectId = in.readLong();
         readChunks(in);
+
+        final MutableIntObjectMap<MapperObject> objectForTypeMap = readStreamIntObjectMapSupplier(in,
+                MapperObject::new);
+        this.objectForTypeMap = objectForTypeMap.asSynchronized();
+
         blockPropertiesCache.clear();
         invalidateLineOfSightCache();
     }
@@ -574,5 +591,31 @@ public class GameMap extends GameObject implements StoredObject {
     public void clearSelectedObject() {
         this.selectedObjectId = 0;
         this.selectedObjectType = 0;
+    }
+
+    @SneakyThrows
+    public void addObjectForType(GameMapObject o, IDGenerator gen) {
+        var mo = this.objectForTypeMap.getIfAbsentPut(o.getObjectType(),
+                new MapperObject(gen.generate(), getId(), LongSets.immutable.empty()));
+        mo.add(o);
+    }
+
+    @SneakyThrows
+    public void removeObjectForType(GameMapObject o) {
+        var mo = getObjectsForType(o.getObjectType());
+        if (mo != null) {
+            mo.remove(o);
+            if (mo.isEmpty()) {
+                this.objectForTypeMap.remove(o.getObjectType());
+            }
+        }
+    }
+
+    public MapperObject getObjectsForType(int type) {
+        return this.objectForTypeMap.get(type);
+    }
+
+    public MapBlock getMapBlock(GameBlockPos pos) {
+        return getMapBlock(pos.x, pos.y, pos.z);
     }
 }

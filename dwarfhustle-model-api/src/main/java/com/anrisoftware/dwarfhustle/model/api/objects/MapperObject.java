@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.util.Optional;
 
 import org.eclipse.collections.api.factory.primitive.LongSets;
+import org.eclipse.collections.api.iterator.LongIterator;
 import org.eclipse.collections.api.set.primitive.LongSet;
 import org.eclipse.collections.api.set.primitive.MutableLongSet;
 
@@ -101,4 +102,19 @@ public class MapperObject extends GameObject implements StoredObject {
         this.objects = LongSets.mutable.ofAll(readStreamLongCollection(in));
     }
 
+    public void add(GameMapObject o) {
+        this.objects.add(o.getId());
+    }
+
+    public void remove(GameMapObject o) {
+        this.objects.remove(o.getId());
+    }
+
+    public boolean isEmpty() {
+        return this.objects.isEmpty();
+    }
+
+    public LongIterator longIterator() {
+        return this.objects.longIterator();
+    }
 }

@@ -28,8 +28,6 @@ import org.evrete.Configuration;
 import org.evrete.api.Knowledge;
 
 import com.anrisoftware.dwarfhustle.model.api.objects.GameMap;
-import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsGetter;
-import com.anrisoftware.dwarfhustle.model.api.objects.ObjectsSetter;
 import com.anrisoftware.dwarfhustle.model.api.vegetations.KnowledgeVegetation;
 import com.anrisoftware.dwarfhustle.model.api.vegetations.Vegetation;
 
@@ -51,7 +49,7 @@ public class VegetationKnowledge extends AbstractKnowledge {
      * Run the rules to update the vegetation.
      */
     public <T extends VegetationBlockFact> void run(AskKnowledge ask, Knowledge knowledge, Vegetation v,
-            KnowledgeVegetation k, ObjectsGetter og, ObjectsSetter os, GameMap gm) {
+            KnowledgeVegetation k, GameMap gm) {
         var session = knowledge.newStatefulSession();
         final int x = v.getPos().getX(), y = v.getPos().getY(), z = v.getPos().getZ();
         final int wh = (int) floor(k.getWidthMax() / 2f), hh = (int) floor(k.getHeightMax() / 2f);
