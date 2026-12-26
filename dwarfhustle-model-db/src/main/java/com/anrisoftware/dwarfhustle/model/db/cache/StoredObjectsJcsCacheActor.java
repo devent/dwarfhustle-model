@@ -171,16 +171,13 @@ public class StoredObjectsJcsCacheActor extends AbstractJcsCacheActor {
                 final List<GameObject> list = Lists.mutable.ofAll(queue.values());
                 queue.clear();
                 for (final var go : list) {
-                    // System.out.println(go); // TODO
                     os.set(go.getObjectType(), go);
                 }
                 queueLock.release();
-                // System.out.println(list); // TODO
             }
         } catch (final InterruptedException e) {
             log.error("storeObjects", e);
         }
-        // System.out.println("StoredObjectsJcsCacheActor.storeObjects()"); // TODO
     }
 
     @Override

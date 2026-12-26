@@ -243,7 +243,7 @@ public abstract class AbstractJcsCacheActor implements ObjectsGetter, ObjectsSet
             try {
                 GameObject o = go.orElseThrow();
                 cache.put(m.key, o);
-                m.consumer.accept(Optional.of(o));
+                m.consumer.accept(o);
                 m.replyTo.tell(new CacheGetSuccessMessage<>(m, o));
             } catch (NoSuchElementException e) {
                 m.replyTo.tell(new CacheErrorMessage<>(m, e));

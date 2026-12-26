@@ -27,6 +27,7 @@ import com.anrisoftware.dwarfhustle.model.db.cache.CacheResponseMessage.CacheSuc
 
 import akka.actor.typed.ActorRef;
 import akka.actor.typed.ActorSystem;
+import akka.actor.typed.Scheduler;
 import akka.actor.typed.javadsl.AskPattern;
 import lombok.ToString;
 
@@ -67,10 +68,20 @@ public class CacheGetMessage<T extends Message> extends CacheMessage<T> {
 
     public static CompletionStage<CacheResponseMessage<?>> askCacheGet(ActorSystem<Message> a, int type, long key,
             Duration timeout) {
-        return AskPattern.ask(a, replyTo -> new CacheGetMessage<>(replyTo, type, key), timeout, a.scheduler());
+        return askCacheGet(a, type, key, timeout, a.scheduler());
     }
 
-    private final static Consumer<GameObject> EMPTY_CONSUMER = go -> {
+    public static CompletionStage<CacheResponseMessage<?>> askCacheGet(ActorRef<Message> a, int type, long key,
+            Duration timeout, Scheduler scheduler) {
+        return askCacheGet(a, type, key, timeout, scheduler, EMPTY_CONSUMER);
+    }
+
+    public static CompletionStage<CacheResponseMessage<?>> askCacheGet(ActorRef<Message> a, int type, long key,
+            Duration timeout, Scheduler scheduler, Consumer<GameObject> consumer) {
+        return AskPattern.ask(a, replyTo -> new CacheGetMessage<>(replyTo, type, key, consumer), timeout, scheduler);
+    }
+
+    private final static Consumer<GameObject> EMPTY_CONSUMER = _ -> {
     };
 
     private final static Runnable EMPTY_ON_MISS = () -> {

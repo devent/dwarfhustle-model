@@ -83,7 +83,7 @@ public class RetrieveObjectsMessage<T extends ObjectResponseMessage> extends Mes
                 a.scheduler());
     }
 
-    private static final Consumer<List<GameMapObject>> NOP_CONSUMER = go -> {
+    private static final Consumer<List<GameMapObject>> NOP_CONSUMER = _ -> {
     };
 
     /**

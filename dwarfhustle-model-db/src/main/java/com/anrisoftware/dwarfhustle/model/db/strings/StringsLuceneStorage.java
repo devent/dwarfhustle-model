@@ -96,9 +96,6 @@ public class StringsLuceneStorage implements GameObjectsStorage {
 
     @SneakyThrows
     public Optional<StringObject> getObject(int type, long key) {
-        if (key == 141190622128845l) {
-            System.out.println(); // TODO
-        }
         searcher.maybeRefresh();
         reader.maybeRefresh();
         val s = searcher.acquire();
